@@ -7,11 +7,18 @@ for (const n of [192, 512]) {
   for (let i = 0; i < n * n; i++) {
     const x = (i % n) / n - 0.5,
       y = Math.floor(i / n) / n;
-    const bright =
-      (Math.hypot(x, y - 0.52) < 0.24 && y < 0.51) ||
-      (Math.abs(x) < 0.34 && Math.abs(y - 0.58) < 0.024) ||
-      (Math.abs(x) < 0.2 && Math.abs(y - 0.68) < 0.022);
-    png.data.set(bright ? [231, 182, 106, 255] : [17, 17, 17, 255], i * 4);
+    const c =
+      Math.abs(Math.hypot(x, y - 0.5) - 0.337) < 0.065 &&
+      (x < 0 ||
+        Math.abs(y - 0.5) > 0.19 ||
+        Math.hypot(x - 0.278, Math.abs(y - 0.5) - 0.19) < 0.065);
+    const u =
+      Math.abs(Math.hypot(x - 0.055, Math.max(0, y - 0.53)) - 0.133) < 0.05 &&
+      (y > 0.38 || Math.hypot(Math.abs(x - 0.055) - 0.133, y - 0.38) < 0.05);
+    png.data.set(
+      c ? [255, 182, 0, 255] : u ? [51, 133, 255, 255] : [17, 17, 17, 255],
+      i * 4,
+    );
   }
   writeFileSync("public/" + n + ".png", PNG.sync.write(png));
 }

@@ -77,3 +77,18 @@ update entries set rev=2 where rev=1;`);
     await db.close();
   }
 });
+import { reminders } from "../src/core.js";
+test("reminders include today through day seven across years", () => {
+  const today = "2026-12-30";
+  const rows = [
+    { date: shift(today, 7), kind: "holiday" },
+    { date: shift(today, 8), kind: "memory" },
+    { date: shift(today, -1), kind: "countdown" },
+    { date: today, kind: "goal", done: true },
+    { date: today, kind: "event", remind: true },
+    { date: today, kind: "event" },
+    { date: today, kind: "memory", deleted: true },
+    { date: shift(today, 1), kind: "countdown", star: true },
+  ];
+  assert.deepEqual(reminders(rows, today), [rows[4], rows[7], rows[0]]);
+});

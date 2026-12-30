@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="50 200 1440 655" role="img" aria-label="Calendar with U">
+ <defs>
+  <filter id="chalk" x="-15%" y="-18%" width="130%" height="136%">
+   <feTurbulence type="fractalNoise" baseFrequency=".19" numOctaves="3" seed="6" result="grain"/>
+   <feDisplacementMap in="SourceGraphic" in2="grain" scale="21" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <g id="a">
+   <path d="M466 485C433 443 472 321 397 336C329 351 294 494 365 482Q421 474 445 402"/>
+   <ellipse cx="390" cy="407" rx="36" ry="57" transform="rotate(32 390 407)" fill="#3385ff" stroke="none"/>
+  </g>
+ </defs>
+ <g filter="url(#chalk)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="#ffb600" stroke-width="51">
+   <path d="M269 280C98 239 22 496 202 496Q236 496 262 481M538 250L535 486M611 403C754 426 752 303 677 329C593 360 575 557 724 471M800 334L798 483C820 301 911 267 907 484M1096 249Q1081 416 1089 485M1086 372C1017 272 932 448 1004 485Q1057 510 1086 411M1349 327L1357 483Q1361 391 1402 350Q1428 327 1447 351"/>
+   <use href="#a"/><use href="#a" x="823"/>
+  </g>
+  <path stroke="#3385ff" stroke-width="44" d="M327 635Q355 930 430 677Q504 926 533 631M606 693L608 784M714 636Q719 706 711 753Q705 810 748 792M674 689L751 682M822 619L819 781C832 677 919 654 916 791M1067 625C1032 838 1228 875 1203 624"/>
+  <circle cx="606" cy="626" r="30" fill="#ffb600"/>
+ </g>
+</svg>

@@ -18,7 +18,7 @@ export function landscape(canvas) {
   }
   for (let i = 0; i < w * 0.24; i++)
     dot(rand() * w, rand() * h, 0.2 + rand() * 0.65, "#ffe2aa88");
-  dot(sun, h * 0.46, h * 0.246, "#efbf79");
+  dot(sun, h * 0.46, h * 0.246, "#ffb600");
   for (let i = 0; i < 25; i++) {
     c.fillStyle = "#24212028";
     c.fillRect(
@@ -56,19 +56,19 @@ export function landscape(canvas) {
     c.lineTo(w, h);
     c.fill();
   }
-  ridge(h * 0.73, "#976340", 1);
-  ridge(h * 0.78, "#674532", 3);
-  ridge(h * 0.84, "#40332b", 5);
-  c.fillStyle = "#302924";
+  ridge(h * 0.73, "#3574c4", 1);
+  ridge(h * 0.78, "#265390", 3);
+  ridge(h * 0.84, "#223c67", 5);
+  c.fillStyle = "#1a3050";
   c.fillRect(0, horizon, w, h);
   for (let i = 0; i < 750; i++) {
     let y = rand() * h * 0.28,
       x = rand() * w;
-    c.fillStyle = Math.abs(x - sun) < rand() * 55 ? "#edb66b99" : "#be906638";
+    c.fillStyle = Math.abs(x - sun) < rand() * 55 ? "#edb66b99" : "#3385ff55";
     c.fillRect(x, horizon + y, rand() * 22, rand() * 1.2);
   }
-  ridge(h * 1.16, "#201f1e", 2, true);
-  ridge(h * 1.31, "#151616", 4, true);
+  ridge(h * 1.16, "#14223a", 2, true);
+  ridge(h * 1.31, "#0e1728", 4, true);
   for (let i = 0; i < (w * h) / 8; i++) {
     c.fillStyle = rand() < 0.5 ? "#ffffff0e" : "#00000022";
     c.fillRect(rand() * w, rand() * h, 1, 1);

@@ -48,3 +48,20 @@ export function merge(local, remote) {
   }
   return [...map.values()];
 }
+export function reminders(rows, today) {
+  const end = shift(today, 7);
+  return rows
+    .filter(
+      (x) =>
+        !x.deleted &&
+        !x.done &&
+        x.date >= today &&
+        x.date <= end &&
+        (x.remind ||
+          x.star ||
+          ["countdown", "holiday", "goal", "memory"].includes(x.kind)),
+    )
+    .sort((a, b) =>
+      (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")),
+    );
+}

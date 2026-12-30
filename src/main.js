@@ -4,7 +4,7 @@ import "@fontsource/noto-sans-thai/thai-600.css";
 import "./style.css";
 import {
   createIcons,
-  Sunset,
+  Bell,
   LayoutDashboard,
   CalendarDays,
   Hourglass,
@@ -27,7 +27,7 @@ import {
   Search,
   Palette,
 } from "lucide";
-import { day, shift, weekday, count } from "./core";
+import { reminders, day, shift, weekday, count } from "./core";
 import {
   cloud,
   preview,
@@ -45,7 +45,7 @@ const $ = (q) => document.querySelector(q),
 const icons = () =>
   createIcons({
     icons: {
-      Sunset,
+      Bell,
       LayoutDashboard,
       CalendarDays,
       Hourglass,
@@ -99,6 +99,7 @@ const pages = [
   "timeline",
   "appearance",
   "settings",
+  "notifications",
 ];
 const symbols = [
   "layout-dashboard",
@@ -109,6 +110,7 @@ const symbols = [
   "route",
   "palette",
   "settings",
+  "bell",
 ];
 const titles = () =>
   t(
@@ -121,6 +123,7 @@ const titles = () =>
       "เส้นทางชีวิต",
       "รูปลักษณ์",
       "ตั้งค่า",
+      "การแจ้งเตือน",
     ],
     [
       "Overview",
@@ -131,6 +134,7 @@ const titles = () =>
       "Life timeline",
       "Appearance",
       "Settings",
+      "Notifications",
     ],
   );
 const types = () => ({
@@ -142,6 +146,8 @@ const types = () => ({
   memory: t("เหตุการณ์สำคัญ", "Milestone"),
 });
 const colors = [
+  "#ffb600",
+  "#3385ff",
   "#e7b66a",
   "#9ec6a5",
   "#93b5da",
@@ -155,7 +161,7 @@ const moods = () =>
     ["Joyful", "Calm", "Okay", "Sad", "Stressed"],
   );
 const face = (i) =>
-  `<svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="${colors[i]}"/><g stroke="#242120" fill="none" stroke-width="2" stroke-linecap="round"><path d="${i === 1 ? "M10 15q2 3 4 0m8 0q2 3 4 0" : i === 4 ? "M10 13l4 3m8 0l4 -3" : "M12 14v2m12 -2v2"}"/><path d="M12 23q6 ${[8, 4, 0, -6, -3][i]} 12 0"/></g></svg>`;
+  `<svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="${[colors[0], ...colors.slice(3)][i]}"/><g stroke="#242120" fill="none" stroke-width="2" stroke-linecap="round"><path d="${i === 1 ? "M10 15q2 3 4 0m8 0q2 3 4 0" : i === 4 ? "M10 13l4 3m8 0l4 -3" : "M12 14v2m12 -2v2"}"/><path d="M12 23q6 ${[8, 4, 0, -6, -3][i]} 12 0"/></g></svg>`;
 const fmt = (
   d,
   options = { day: "numeric", month: "short", year: "numeric" },
@@ -328,6 +334,46 @@ ${
 }</section>`;
 }
 function content(p) {
+  if (p === 8) {
+    const list = reminders(rows(), today);
+    const hint = t(
+      "วันสำคัญ วันหยุด เป้าหมาย และกิจกรรมที่เลือกให้เตือน ตั้งแต่วันนี้ถึงอีก 7 วัน",
+      "Important dates, holidays, goals and reminders for today and the next 7 days",
+    );
+    return (
+      '<p class="hint">' +
+      hint +
+      "</p>" +
+      (list.length
+        ? Array.from(new Set(list.map((x) => x.date)), (d) => {
+            const n = count(today, d);
+            return card(
+              (!n
+                ? t("วันนี้", "Today")
+                : n === 1
+                  ? t("พรุ่งนี้", "Tomorrow")
+                  : t("อีก " + n + " วัน", "In " + n + " days")) +
+                " · " +
+                fmt(d),
+              listing(list.filter((x) => x.date === d)),
+              null,
+              "bell",
+            );
+          }).join("")
+        : card(
+            t("ยังไม่มีวันสำคัญในช่วงนี้", "No upcoming reminders"),
+            btn(
+              "new:countdown",
+              t("เพิ่มวันสำคัญ", "Add important date"),
+              "plus",
+              "outline",
+            ),
+            null,
+            "bell",
+          ))
+    );
+  }
+
   const list = rows(),
     future = list.filter((x) => x.kind === "countdown" && x.date >= today);
   const daily = card(
@@ -449,7 +495,9 @@ function render() {
             : "sunset"
       : prefs.theme || "night";
   document.documentElement.lang = prefs.lang || "th";
-  app.innerHTML = `<nav><div class="brand">${icon("sunset")}My Life Calendar</div>${pages.map((name, i) => `<a class="${p === i ? "active" : ""}" href="#${name}">${icon(symbols[i])}${titles()[i]}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
+  const alerts = reminders(rows(), today);
+  const badge = alerts.length ? "<sup>" + alerts.length + "</sup>" : "";
+  app.innerHTML = `<nav><div class="brand"><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></div>${[0, 1, 2, 3, 4, 5, 8, 6, 7].map((i) => `<a class="${p === i ? "active" : ""}" href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2><a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory", null, null, "countdown"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
 ${items
   .filter((x) => x.conflict)
   .map((x) =>
@@ -509,7 +557,7 @@ function editor(x) {
 <label>${t("เวลา", "Time")}<input type="time" name="time" value="${esc(x.time)}"></label></div>
 <div class="swatches">${colors.map((c, i) => `<input type="radio" aria-label="${c}" name="color" style="background:${c}" value="${c}" ${(x.color || colors[0]) === c ? "checked" : ""}>`).join("")}</div>
 <textarea name="note" rows="4" placeholder="${t("บันทึกเรื่องราว…", "Notes…")}">${esc(x.note)}</textarea>
-<div id="special"></div>${check("star", t("แสดงบนเส้นทางชีวิต", "Show on timeline"))}
+<div id="special"></div>${check("remind", t("แจ้งเตือนในแอปล่วงหน้า 7 วัน", "Remind me in the app 7 days before"))}${check("star", t("แสดงบนเส้นทางชีวิต", "Show on timeline"))}
 <div id="photo"><img hidden>${x.photo ? check("remove", t("นำรูปออก", "Remove photo")) : ""}<label>${t("แนบรูป", "Photo")} ≤ 5 MB<input type="file" accept="image/png,image/jpeg,image/webp"></label></div>
 <footer>${x.id ? btn("delete:" + x.id, t("ลบ", "Delete"), "trash-2") : ""}<button class="gold">${t("บันทึก", "Save")}</button></footer></form>`,
   );
@@ -629,6 +677,7 @@ async function restore(file) {
       work: !!x.work,
       done: !!x.done,
       star: !!x.star,
+      remind: !!x.remind,
     };
     if (x.image) {
       if (
@@ -799,7 +848,7 @@ async function init() {
       return;
     } catch {}
   }
-  app.innerHTML = `<section class="login"><h2>${icon("sunset")} My Life Calendar</h2><form><input type="email" name="email" required placeholder="Email"><input type="password" name="password" required placeholder="Password"><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
+  app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></h2><form><input type="email" name="email" required placeholder="Email"><input type="password" name="password" required placeholder="Password"><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
   icons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();

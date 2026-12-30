@@ -71,6 +71,7 @@ try {
   const a = await device();
   await a.click("header .gold");
   await a.fill("[name=title]", "Version 1");
+  await a.check("[name=remind]");
   await a.click("#edit .gold");
   const synced = async (page) => {
     await page.waitForSelector("dialog", { state: "hidden" });
@@ -79,6 +80,9 @@ try {
   await synced(a);
   assert.equal(data.size, 1);
   const b = await device();
+  await b.click("header .alerts");
+  await b.waitForSelector("nav a.active[href*=notifications]");
+  assert.equal(await b.innerText(".alerts sup"), "1");
   await b.click('.entry:has-text("Version 1")');
   await b.fill("[name=title]", "Version 2");
   await b.click("#edit .gold");
@@ -91,6 +95,7 @@ try {
   await b.click("#status");
   await b.waitForSelector(".entry", { state: "detached" });
   assert.equal(data.size, 1);
+  assert.equal(await b.locator(".alerts sup").count(), 0);
   assert.equal([...data.values()][0].rev, 3);
   console.log("Simulated Auth + two clients: insert, update, deletion passed");
 } finally {
