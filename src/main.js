@@ -1,0 +1,824 @@
+﻿import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/noto-sans-thai/thai-400.css";
+import "@fontsource/noto-sans-thai/thai-600.css";
+import "./style.css";
+import {
+  createIcons,
+  Sunset,
+  LayoutDashboard,
+  CalendarDays,
+  Hourglass,
+  Smile,
+  BookOpen,
+  Route,
+  Settings,
+  Plus,
+  ChevronRight,
+  ChevronLeft,
+  CloudCheck,
+  HardDrive,
+  X,
+  Target,
+  Menu,
+  Trash2,
+  Check,
+  LogOut,
+  CalendarPlus,
+  Search,
+  Palette,
+} from "lucide";
+import { day, shift, weekday, count } from "./core";
+import {
+  cloud,
+  preview,
+  openStore,
+  write,
+  sync,
+  getImage,
+  encode,
+  all,
+} from "./store";
+import { landscape } from "./art";
+const $ = (q) => document.querySelector(q),
+  app = $("#app"),
+  modal = $("dialog");
+const icons = () =>
+  createIcons({
+    icons: {
+      Sunset,
+      LayoutDashboard,
+      CalendarDays,
+      Hourglass,
+      Smile,
+      BookOpen,
+      Route,
+      Settings,
+      Plus,
+      ChevronRight,
+      ChevronLeft,
+      CloudCheck,
+      HardDrive,
+      X,
+      Target,
+      Menu,
+      Trash2,
+      Check,
+      LogOut,
+      CalendarPlus,
+      Search,
+      Palette,
+    },
+  });
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+const icon = (name) => (name ? ' <i data-lucide="' + name + '"></i> ' : "");
+const btn = (action, label = "", symbol = "", cls = "") =>
+  `<button type="button" class="${cls}" data-do="${esc(action)}" aria-label="${esc(label || symbol || action)}">${icon(symbol)}${label}</button>`;
+const uuid = () => crypto.randomUUID();
+let today = day(),
+  date = today,
+  view = 0,
+  items = [],
+  prefs = {},
+  ready = false,
+  busy = false,
+  status = "",
+  timer,
+  query = "",
+  channel;
+const t = (th, en) => (prefs.lang === "en" ? en : th);
+const pages = [
+  "home",
+  "calendar",
+  "countdown",
+  "mood",
+  "journal",
+  "timeline",
+  "appearance",
+  "settings",
+];
+const symbols = [
+  "layout-dashboard",
+  "calendar-days",
+  "hourglass",
+  "smile",
+  "book-open",
+  "route",
+  "palette",
+  "settings",
+];
+const titles = () =>
+  t(
+    [
+      "ภาพรวม",
+      "ปฏิทิน",
+      "นับถอยหลัง",
+      "อารมณ์",
+      "บันทึก",
+      "เส้นทางชีวิต",
+      "รูปลักษณ์",
+      "ตั้งค่า",
+    ],
+    [
+      "Overview",
+      "Calendar",
+      "Countdown",
+      "Mood",
+      "Journal",
+      "Life timeline",
+      "Appearance",
+      "Settings",
+    ],
+  );
+const types = () => ({
+  event: t("กิจกรรม", "Event"),
+  holiday: t("วันหยุด", "Holiday"),
+  goal: t("เป้าหมาย", "Goal"),
+  countdown: titles()[2],
+  journal: titles()[4],
+  memory: t("เหตุการณ์สำคัญ", "Milestone"),
+});
+const colors = [
+  "#e7b66a",
+  "#9ec6a5",
+  "#93b5da",
+  "#b5a2db",
+  "#df9186",
+  "#9ccbc8",
+];
+const moods = () =>
+  t(
+    ["สดใส", "สงบ", "เฉย ๆ", "เศร้า", "เครียด"],
+    ["Joyful", "Calm", "Okay", "Sad", "Stressed"],
+  );
+const face = (i) =>
+  `<svg viewBox="0 0 36 36" width="35" height="35" aria-hidden="true"><circle cx="18" cy="18" r="17" fill="${colors[i]}"/><g stroke="#242120" fill="none" stroke-width="2" stroke-linecap="round"><path d="${i === 1 ? "M10 15q2 3 4 0m8 0q2 3 4 0" : i === 4 ? "M10 13l4 3m8 0l4 -3" : "M12 14v2m12 -2v2"}"/><path d="M12 23q6 ${[8, 4, 0, -6, -3][i]} 12 0"/></g></svg>`;
+const fmt = (
+  d,
+  options = { day: "numeric", month: "short", year: "numeric" },
+) =>
+  new Intl.DateTimeFormat(t("th-TH", "en-GB"), {
+    calendar: prefs.era === "ce" ? "gregory" : "buddhist",
+    timeZone: "UTC",
+    ...options,
+  }).format(new Date(d));
+const rows = () =>
+  items
+    .filter((x) => !x.deleted && x.id !== "prefs")
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+const find = (id) => items.find((x) => x.id === id);
+const at = (d) => rows().filter((x) => x.date === d && x.kind !== "mood");
+const mood = (d) => rows().find((x) => x.id === "m-" + d);
+const empty = (msg) =>
+  `<p class="empty">${msg || t("ยังไม่มีรายการ", "Nothing here yet")}</p>`;
+function notice(msg) {
+  $("output").textContent = msg;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("output").textContent = ""), 4200);
+}
+function fail(err) {
+  console.error(err?.code || err?.name);
+  const msg = t(
+    "ทำรายการไม่สำเร็จ ตรวจข้อมูล พื้นที่เก็บข้อมูล และการเชื่อมต่อ",
+    "Could not complete. Check input, storage and connection.",
+  );
+  if (modal.open) modal.querySelector("output").textContent = msg;
+  else notice(msg);
+}
+const lock = (fn) => navigator.locks.request("life-store", fn);
+function snapshotId(row) {
+  return row?.token;
+}
+async function save(changes, base = items) {
+  await lock(async () => {
+    const current = await all();
+    for (const x of changes) {
+      const old = current.find((y) => y.id === x.id);
+      if (
+        snapshotId(old) !== snapshotId(base.find((y) => y.id === x.id)) ||
+        (old?.conflict && !x.resolve)
+      )
+        throw Error("Changed");
+      x.rev = x.resolve ?? old?.rev ?? 0;
+      delete x.resolve;
+      delete x.conflict;
+      x.token = uuid();
+      x.dirty = true;
+    }
+    await write(changes);
+    items = await all();
+  });
+  modal.close();
+  render();
+  notice(t("บันทึกแล้ว", "Saved"));
+  channel.postMessage(1);
+  refresh();
+}
+async function refresh() {
+  if (!ready || busy || !cloud || !navigator.onLine) {
+    showStatus();
+    return;
+  }
+  busy = true;
+  status = t("กำลังซิงก์", "Syncing");
+  showStatus();
+  try {
+    await lock(async () => {
+      items = await sync();
+    });
+    status = "";
+    if (!modal.open && !$("input:focus")) render();
+  } catch {
+    status = t("ซิงก์ไม่ได้ · ลองอีกครั้ง", "Sync failed · Retry");
+  } finally {
+    busy = false;
+    showStatus();
+  }
+}
+function showStatus() {
+  if ($("#status"))
+    $("#status").innerHTML =
+      icon(cloud ? "cloud-check" : "hard-drive") +
+      (!cloud
+        ? t("เฉพาะเครื่องนี้", "Local only")
+        : !navigator.onLine
+          ? t("ออฟไลน์", "Offline")
+          : status ||
+            (items.some((x) => x.dirty)
+              ? t("รอซิงก์", "Pending")
+              : t("ซิงก์แล้ว", "Synced")));
+}
+function listing(list, days = false) {
+  return (
+    list
+      .map((x) => {
+        const n = count(
+          today,
+          x.date,
+          x.work,
+          rows()
+            .filter((r) => r.kind === "holiday")
+            .map((r) => r.date),
+        );
+        return `<button class="entry" data-do="edit:${x.id}"><i style="background:${x.color}"></i><span><b>${x.done ? "✓ " : ""}${esc(x.title)}</b><small>${fmt(x.date)} ${esc(x.time)} · ${esc(x.category || types()[x.kind])}</small></span>${days ? `<strong>${x.date < today ? t("ผ่านแล้ว", "Past") : n + " " + (x.work ? t("วันทำงาน", "workdays") : t("วัน", "days"))}</strong>` : icon("chevron-right")}</button>`;
+      })
+      .join("") || empty()
+  );
+}
+function card(title, content, action, ic) {
+  return `<section><h3>${icon(ic)}${title}${action ? btn(action, "", "plus") : ""}</h3>${content}</section>`;
+}
+function feelings(d) {
+  return `<div class="faces">${moods()
+    .map(
+      (m, i) =>
+        `<button data-do="feel:${i}" class="${mood(d)?.index === i ? "chosen" : ""}">${face(i)}<small>${m}</small></button>`,
+    )
+    .join("")}</div>`;
+}
+function calendar(isMood = false) {
+  const first = date.slice(0, 8) + "01",
+    mode = isMood ? 0 : view;
+  const start = mode
+    ? shift(date, -weekday(date))
+    : shift(first, -weekday(first));
+  const size = mode
+    ? 7
+    : Math.ceil(
+        (weekday(first) + Number(shift(shift(first, 0, 1), -1).slice(-2))) / 7,
+      ) * 7;
+  let cells = "";
+  for (let i = 0; i < size; i++) {
+    const d = shift(start, i),
+      events = at(d),
+      m = mood(d);
+    cells += `<button data-do="day:${d}" class="cell ${d === today ? "today" : ""} ${d === date ? "selected" : ""} ${!mode && d.slice(0, 7) !== date.slice(0, 7) ? "dim" : ""}"><span>${Number(d.slice(-2))}</span>${
+      isMood
+        ? m
+          ? face(m.index)
+          : ""
+        : `<div>${events
+            .slice(0, 2)
+            .map((x) => `<em style="--color:${x.color}">${esc(x.title)}</em>`)
+            .join(
+              "",
+            )}${events.length > 2 ? "+" + (events.length - 2) : ""}</div>`
+    }</button>`;
+  }
+  return `<section class="calendar"><div class="bar"><h2>${fmt(date, mode === 2 ? undefined : { month: "long", year: "numeric" })}</h2>${btn("prev", "", "chevron-left")}${btn("next", "", "chevron-right")}${btn("today", t("วันนี้", "Today"), "", "outline")}${
+    isMood
+      ? ""
+      : `<div class="tabs">${t(
+          ["เดือน", "สัปดาห์", "วัน"],
+          ["Month", "Week", "Day"],
+        )
+          .map((m, i) => btn("view:" + i, m, "", mode === i ? "active" : ""))
+          .join("")}</div>`
+  }</div>
+${mode === 2 ? listing(at(date)) : `<div class="grid">${Array.from({ length: 7 }, (_, i) => "<small>" + fmt(shift("2024-01-07", i), { weekday: "short" }) + "</small>").join("")}${cells}</div>`}
+${
+  mode === 1
+    ? Array.from({ length: 7 }, (_, i) => shift(start, i))
+        .map((d) => (at(d).length ? listing(at(d)) : ""))
+        .join("")
+    : ""
+}</section>`;
+}
+function content(p) {
+  const list = rows(),
+    future = list.filter((x) => x.kind === "countdown" && x.date >= today);
+  const daily = card(
+    fmt(date, { weekday: "long", day: "numeric", month: "short" }),
+    listing(at(date)),
+    "new:event",
+    "calendar-days",
+  );
+  const feeling = card(
+    date === today ? t("วันนี้รู้สึกอย่างไร", "How do you feel?") : fmt(date),
+    feelings(date),
+    null,
+    "smile",
+  );
+  const goals = card(
+    t("เป้าหมาย", "Goals"),
+    listing(list.filter((x) => x.kind === "goal" && !x.done)),
+    "new:goal",
+    "target",
+  );
+  const coming = card(
+    t("วันสำคัญที่ใกล้ถึง", "Coming up"),
+    listing(future, true),
+    "new:countdown",
+    "hourglass",
+  );
+  if (p <= 3) {
+    if (p === 2)
+      return (
+        card(
+          titles()[2],
+          listing(
+            list.filter((x) => x.kind === "countdown"),
+            true,
+          ),
+          "new:countdown",
+          "hourglass",
+        ) +
+        card(
+          t("วันหยุด · ไม่นับเสาร์และอาทิตย์", "Holidays · Weekends excluded"),
+          listing(list.filter((x) => x.kind === "holiday")),
+          "new:holiday",
+        )
+      );
+    const stats = moods()
+      .map(
+        (m, i) =>
+          `<p>${face(i)} ${m} · ${list.filter((x) => x.kind === "mood" && x.index === i && x.date.startsWith(date.slice(0, 7))).length}</p>`,
+      )
+      .join("");
+    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : daily + feeling + (p === 0 ? coming : "")}</aside></div>`;
+  }
+  if (p === 4)
+    return card(
+      titles()[4],
+      `<input id="search" type="search" placeholder="${t("ค้นหาความทรงจำ…", "Search memories…")}" value="${esc(query)}"><div id="results">${journals()}</div>`,
+      "new:journal",
+      "book-open",
+    );
+  if (p === 5)
+    return (
+      card(
+        titles()[5],
+        '<div class="timeline">' +
+          listing(
+            list.filter(
+              (x) => ["memory", "goal", "countdown"].includes(x.kind) || x.star,
+            ),
+          ) +
+          "</div>",
+        "new:memory",
+        "route",
+      ) + goals
+    );
+  return (
+    card(
+      titles()[p],
+      `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme) : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
+      null,
+      symbols[p],
+    ) +
+    (p === 7
+      ? card(
+          t("ข้อมูลสำรอง", "Backup"),
+          btn("export", "Export JSON", "", "outline") +
+            ' <label>Import JSON<input id="import" type="file" accept=".json"></label>' +
+            (cloud ? btn("logout", t("ออกจากระบบ", "Log out"), "log-out") : ""),
+        )
+      : "")
+  );
+}
+function journals() {
+  return listing(
+    rows()
+      .reverse()
+      .filter(
+        (x) =>
+          x.kind === "journal" &&
+          [x.title, x.note, x.date]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+  );
+}
+function render() {
+  if (!ready) return;
+  prefs = find("prefs") || {};
+  let p = Math.max(0, pages.indexOf(location.hash.slice(1)));
+  let hour = (new Date().getUTCHours() + 7) % 24;
+  document.body.dataset.theme =
+    prefs.theme === "auto"
+      ? hour < 6 || hour >= 19
+        ? "night"
+        : hour < 10
+          ? "morning"
+          : hour < 16
+            ? "day"
+            : "sunset"
+      : prefs.theme || "night";
+  document.documentElement.lang = prefs.lang || "th";
+  app.innerHTML = `<nav><div class="brand">${icon("sunset")}My Life Calendar</div>${pages.map((name, i) => `<a class="${p === i ? "active" : ""}" href="#${name}">${icon(symbols[i])}${titles()[i]}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
+${items
+  .filter((x) => x.conflict)
+  .map((x) =>
+    btn(
+      "resolve:" + x.id,
+      t("แก้ไขข้อมูลชนกัน", "Resolve conflict") + " · " + esc(x.title || x.id),
+      "",
+      "outline",
+    ),
+  )
+  .join("")}
+${p === 0 ? `<article><canvas></canvas><div><small>MY LIFE &nbsp; / &nbsp; ${fmt(today, { year: "numeric" })}</small><h1>${fmt(today, { weekday: "long", day: "numeric", month: "long" })}</h1><span>${t("ทุกวันมีสีสันตามเรื่องราวที่เราได้พบเจอ", "Every day takes its colour from the stories we live.")}</span></div></article>` : ""}
+${content(p)}</main>`;
+  showStatus();
+  icons();
+  if ($("canvas")) landscape($("canvas"));
+  if ($("#prefs"))
+    $("#prefs").onsubmit = (e) => {
+      e.preventDefault();
+      save([
+        {
+          ...prefs,
+          id: "prefs",
+          ...Object.fromEntries(new FormData(e.target)),
+        },
+      ]).catch(fail);
+    };
+  if ($("#search"))
+    $("#search").oninput = (e) => {
+      query = e.target.value;
+      $("#results").innerHTML = journals();
+      icons();
+    };
+  if ($("#import"))
+    $("#import").onchange = (e) => restore(e.target.files[0]).catch(fail);
+}
+function select(name, label, keys, labels, value) {
+  return `<label>${label}<select name="${name}">${keys.map((k, i) => `<option value="${k}" ${value === k ? "selected" : ""}>${labels[i]}</option>`).join("")}</select></label>`;
+}
+function popup(title, html) {
+  modal.innerHTML = `<h2>${title}${btn("close", "", "x")}</h2>${html}<output></output>`;
+  modal.showModal();
+  icons();
+}
+function editor(x) {
+  modal.original = x;
+  const base = items;
+  const check = (name, label) =>
+    `<label><input type="checkbox" name="${name}" ${x[name] ? "checked" : ""}> ${label}</label>`;
+  popup(
+    x.id ? t("แก้ไขรายการ", "Edit entry") : t("เพิ่มรายการ", "New entry"),
+    `<form id="edit">
+<input required name="title" maxlength="160" placeholder="${t("ชื่อรายการ", "Title")}" value="${esc(x.title)}">
+<div class="pair">${select("kind", t("ประเภท", "Type"), Object.keys(types()), Object.values(types()), x.kind)}
+<label>${t("หมวดหมู่", "Category")}<input name="category" value="${esc(x.category)}"></label>
+<label>${t("วันที่", "Date")}<input required type="date" min="1000-01-01" max="9999-12-31" name="date" value="${x.date}"></label>
+<label>${t("เวลา", "Time")}<input type="time" name="time" value="${esc(x.time)}"></label></div>
+<div class="swatches">${colors.map((c, i) => `<input type="radio" aria-label="${c}" name="color" style="background:${c}" value="${c}" ${(x.color || colors[0]) === c ? "checked" : ""}>`).join("")}</div>
+<textarea name="note" rows="4" placeholder="${t("บันทึกเรื่องราว…", "Notes…")}">${esc(x.note)}</textarea>
+<div id="special"></div>${check("star", t("แสดงบนเส้นทางชีวิต", "Show on timeline"))}
+<div id="photo"><img hidden>${x.photo ? check("remove", t("นำรูปออก", "Remove photo")) : ""}<label>${t("แนบรูป", "Photo")} ≤ 5 MB<input type="file" accept="image/png,image/jpeg,image/webp"></label></div>
+<footer>${x.id ? btn("delete:" + x.id, t("ลบ", "Delete"), "trash-2") : ""}<button class="gold">${t("บันทึก", "Save")}</button></footer></form>`,
+  );
+  const f = $("#edit");
+  const special = () =>
+    ($("#special").innerHTML =
+      f.kind.value === "countdown"
+        ? check(
+            "work",
+            t("เฉพาะวันทำงาน (ไม่รวมวันนี้)", "Workdays only (excluding today)"),
+          )
+        : f.kind.value === "goal"
+          ? check("done", t("สำเร็จแล้ว", "Completed"))
+          : "");
+  special();
+  f.kind.onchange = special;
+  const img = f.querySelector("img");
+  if (x.photo)
+    getImage(x)
+      .then((src) => {
+        img.src = src;
+        img.hidden = false;
+      })
+      .catch(fail);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const submit = f.querySelector(".gold");
+    submit.disabled = true;
+    try {
+      const data = Object.fromEntries(new FormData(f));
+      if (!data.title.trim()) throw Error();
+      const file = f.querySelector("[type=file]").files[0];
+      if (file) {
+        if (
+          file.size > 5242880 ||
+          !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+        )
+          throw Error();
+        data.image = await encode(file);
+        data.photo = uuid();
+      } else if (x.photo && !data.remove) {
+        data.photo = x.photo;
+        data.image = x.image;
+      }
+      date = data.date;
+      await save([{ ...data, id: x.id || uuid() }], base);
+    } catch (err) {
+      fail(err);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+}
+async function backup() {
+  const entries = [];
+  for (const x of items) {
+    if (x.deleted) continue;
+    if (x.conflict) throw Error();
+    const { dirty, rev, token, photo, ...data } = x;
+    if (photo) data.image = await getImage(x);
+    entries.push(data);
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify({ version: 1, entries })], {
+      type: "application/json",
+    }),
+  );
+  link.download = "life-" + today + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+async function restore(file) {
+  const { version, entries } = JSON.parse(await file.text());
+  if (version !== 1 || !Array.isArray(entries)) throw Error();
+  const changes = [],
+    seen = new Set();
+  for (const x of entries) {
+    if (seen.has(x.id)) throw Error();
+    seen.add(x.id);
+    if (x.id === "prefs") {
+      changes.push({
+        id: "prefs",
+        theme: String(x.theme || "night"),
+        era: x.era === "ce" ? "ce" : "be",
+        lang: x.lang === "en" ? "en" : "th",
+      });
+      continue;
+    }
+    if (!/^\d{4}-\d\d-\d\d$/.test(x.date) || shift(x.date, 0) !== x.date)
+      throw Error();
+    if (
+      x.id === "m-" + x.date &&
+      Number.isInteger(x.index) &&
+      moods()[x.index]
+    ) {
+      changes.push({ id: x.id, date: x.date, kind: "mood", index: x.index });
+      continue;
+    }
+    if (
+      !/^[a-f0-9-]{36}$/.test(x.id) ||
+      !Object.hasOwn(types(), x.kind) ||
+      !colors.includes(x.color) ||
+      typeof x.title !== "string"
+    )
+      throw Error();
+    const { id, date, kind, title, color } = x;
+    const data = {
+      id,
+      date,
+      kind,
+      title,
+      color,
+      time: String(x.time || ""),
+      note: String(x.note || ""),
+      category: String(x.category || ""),
+      work: !!x.work,
+      done: !!x.done,
+      star: !!x.star,
+    };
+    if (x.image) {
+      if (
+        !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(x.image) ||
+        x.image.length > 6990540
+      )
+        throw Error();
+      data.image = x.image;
+      data.photo = uuid();
+    }
+    changes.push(data);
+  }
+  if (
+    confirm(
+      t("นำเข้าและเขียนทับรหัสที่ตรงกันทั้งหมด?", "Import and overwrite matching IDs?") +
+        " (" +
+        changes.length +
+        ")",
+    )
+  )
+    await save(changes);
+}
+async function action(value) {
+  const [op, id] = value.split(":");
+  const x = find(id);
+  switch (op) {
+    case "menu":
+      $("nav").classList.toggle("open");
+      return;
+    case "new":
+      return editor({ date, kind: id });
+    case "edit":
+      return editor(x);
+    case "delete":
+      if (confirm(t("ลบรายการนี้หรือไม่?", "Delete entry?")))
+        await save([{ id, deleted: true }], [modal.original || x]);
+      return;
+    case "close":
+      modal.close();
+      return;
+    case "view":
+      view = Number(id);
+      break;
+    case "today":
+      date = today;
+      break;
+    case "prev":
+    case "next": {
+      const n = op === "prev" ? -1 : 1;
+      date =
+        !view || location.hash === "#mood"
+          ? shift(date, 0, n)
+          : shift(date, n * (view === 1 ? 7 : 1));
+      break;
+    }
+    case "day":
+      date = id;
+      break;
+    case "feel":
+      return save([
+        {
+          id: "m-" + date,
+          date,
+          kind: "mood",
+          index: Number(id),
+          deleted: mood(date)?.index === Number(id),
+        },
+      ]);
+    case "export":
+      return backup();
+    case "sync":
+      return refresh();
+    case "logout":
+      if (
+        items.some((x) => x.dirty) &&
+        !confirm(t("มีข้อมูลรอซิงก์ ออกจากระบบหรือไม่?", "Pending changes. Sign out?"))
+      )
+        return;
+      await cloud.auth.signOut({ scope: "local" });
+      sessionStorage.removeItem(
+        "verified-" + import.meta.env.VITE_SUPABASE_URL,
+      );
+      location.reload();
+      return;
+    case "resolve": {
+      const preview = ({ image, conflict, token, dirty, rev, ...rest }) =>
+        "<pre>" + esc(JSON.stringify(rest, null, 2)) + "</pre>";
+      popup(
+        t("เลือกฉบับที่ต้องการเก็บ", "Choose version to keep"),
+        preview(x) +
+          btn("mine:" + id, t("เครื่องนี้", "Local"), "", "gold") +
+          preview(x.conflict) +
+          btn("theirs:" + id, t("คลาวด์", "Cloud"), "", "outline"),
+      );
+      return;
+    }
+    case "mine":
+    case "theirs":
+      return save([
+        { ...(op === "mine" ? x : x.conflict), resolve: x.conflict.rev },
+      ]);
+  }
+  render();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-do]");
+  if (b) action(b.dataset.do).catch(fail);
+  if (e.target.closest("a,main") && !e.target.closest(".mobile"))
+    $("nav")?.classList.remove("open");
+});
+window.onhashchange = () => {
+  date = today;
+  view = 0;
+  render();
+};
+window.onresize = () => {
+  if ($("canvas")) landscape($("canvas"));
+};
+window.ononline = refresh;
+window.onoffline = showStatus;
+async function start(uid) {
+  items = await openStore(uid);
+  ready = true;
+  channel = new BroadcastChannel("life-" + uid);
+  channel.onmessage = async () => {
+    if (!modal.open) {
+      items = await all();
+      render();
+    }
+  };
+  render();
+  refresh();
+  setInterval(() => {
+    if (document.hidden) return;
+    if (today !== day()) {
+      if (date === today) date = day();
+      today = day();
+      render();
+    }
+    refresh();
+  }, 30000);
+}
+async function init() {
+  if (preview) return start("demo");
+  if (!cloud) {
+    app.textContent = "กรุณาตั้งค่า Supabase · Configuration required";
+    return;
+  }
+  const session = (await cloud.auth.getSession()).data.session;
+  const verified = "verified-" + import.meta.env.VITE_SUPABASE_URL;
+  if (
+    !navigator.onLine &&
+    session &&
+    sessionStorage.getItem(verified) === session.user.id &&
+    session.expires_at > Date.now() / 1000
+  )
+    return start(session.user.id);
+  async function authorize() {
+    const { data, error } = await cloud.auth.getUser();
+    if (error || !data.user || !(await cloud.rpc("is_calendar_owner")).data)
+      throw Error();
+    sessionStorage.setItem(verified, data.user.id);
+    await start(data.user.id);
+  }
+  if (session) {
+    try {
+      await authorize();
+      return;
+    } catch {}
+  }
+  app.innerHTML = `<section class="login"><h2>${icon("sunset")} My Life Calendar</h2><form><input type="email" name="email" required placeholder="Email"><input type="password" name="password" required placeholder="Password"><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
+  icons();
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    f.querySelector("button").disabled = true;
+    try {
+      const { error } = await cloud.auth.signInWithPassword(
+        Object.fromEntries(new FormData(f)),
+      );
+      f.reset();
+      if (error) throw error;
+      await authorize();
+    } catch {
+      await cloud.auth.signOut({ scope: "local" });
+      f.querySelector("small").textContent = "เข้าสู่ระบบไม่ได้ · Access denied";
+      f.querySelector("button").disabled = false;
+    }
+  };
+}
+init().catch(fail);
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  navigator.serviceWorker.register("./sw.js");

@@ -1,0 +1,50 @@
+export function day(date = new Date()) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(
+    date,
+  );
+}
+export function shift(d, n, months = 0) {
+  const x = new Date(d + "T12:00:00Z");
+  if (months) {
+    const a = x.getUTCDate();
+    x.setUTCDate(1);
+    x.setUTCMonth(x.getUTCMonth() + months);
+    x.setUTCDate(
+      Math.min(
+        a,
+        new Date(
+          Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0),
+        ).getUTCDate(),
+      ),
+    );
+  }
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+export const weekday = (d) => new Date(d).getUTCDay();
+export function count(start, end, work, holidays = []) {
+  if (end <= start) return 0;
+  const n = (Date.parse(end) - Date.parse(start)) / 86400000;
+  if (!work) return n;
+  let total = Math.floor(n / 7) * 5;
+  for (let i = 1; i <= n % 7; i++)
+    if (![0, 6].includes((weekday(start) + i) % 7)) total++;
+  for (const h of new Set(holidays))
+    if (h > start && h <= end && ![0, 6].includes(weekday(h))) total--;
+  return total;
+}
+export function merge(local, remote) {
+  const map = new Map(local.map((x) => [x.id, x]));
+  for (const { id, rev, body } of remote) {
+    const old = map.get(id);
+    if (old?.dirty) {
+      if (old.rev !== rev) {
+        if (old.token === body.token)
+          map.set(id, { ...body, id, rev, dirty: false });
+        else
+          map.set(id, { ...old, conflict: { ...body, id, rev, dirty: false } });
+      }
+    } else map.set(id, { ...body, id, rev, dirty: false });
+  }
+  return [...map.values()];
+}

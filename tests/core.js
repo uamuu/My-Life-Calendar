@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { count, day, shift, merge } from "../src/core.js";
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+test("Bangkok midnight and leap year", () => {
+  assert.equal(day(new Date("2026-12-31T17:00Z")), "2027-01-01");
+  assert.equal(shift("2024-01-31", 0, 1), "2024-02-29");
+});
+test("days, weekends and duplicate holidays", () => {
+  const a = "2026-12-25",
+    b = "2027-01-04";
+  assert.equal(count(a, b), 10);
+  assert.equal(
+    count(a, b, true, ["2027-01-01", "2027-01-01", "2027-01-02"]),
+    5,
+  );
+  assert.equal(count(b, b, true), 0);
+});
+test("sync replay, tombstone and conflict", () => {
+  const a = { id: "e", rev: 1, dirty: true, token: "a" };
+  const remote = [{ id: "e", rev: 2, body: { deleted: true, token: "b" } }];
+  assert.ok(merge([a], remote)[0].conflict.deleted);
+  assert.equal(merge([{ ...a, token: "b" }], remote)[0].dirty, false);
+  assert.equal(merge([{ ...a, dirty: false }], remote)[0].deleted, true);
+});
+test("Postgres owner, outsider and anonymous RLS on entries and private images", async () => {
+  const db = new PGlite();
+  try {
+    const uid = "11111111-1111-4111-8111-111111111111",
+      other = uid.replaceAll("1", "2");
+    await db.exec(`create role authenticated;create role anon;
+create schema auth;create schema storage;
+create table auth.users(id uuid primary key);insert into auth.users values('${uid}'),('${other}');
+create function auth.uid() returns uuid language sql as $$select current_setting('app.uid')::uuid$$;
+create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(bucket_id text,name text);
+alter table storage.objects enable row level security;
+grant usage on schema auth,storage to authenticated,anon;
+grant select,insert on storage.objects to authenticated,anon;`);
+    await db.exec(
+      readFileSync("supabase/schema.sql", "utf8").replaceAll("OWNER_UUID", uid),
+    );
+    await db.exec(`set role authenticated;set app.uid='${uid}';
+insert into entries values('${uid}','event',1,'{}');
+insert into storage.objects values('memories','${uid}/photo');
+update entries set rev=2 where rev=1;`);
+    assert.equal(
+      (await db.query("select rev::int from entries")).rows[0].rev,
+      2,
+    );
+    await db.exec(`set app.uid='${other}'`);
+    for (const table of ["entries", "storage.objects"])
+      assert.equal((await db.query("select * from " + table)).rows.length, 0);
+    assert.equal(
+      (await db.query("update entries set rev=3 returning id")).rows.length,
+      0,
+    );
+    await assert.rejects(
+      db.exec(`insert into entries values('${other}','x',1,'{}')`),
+      /row-level/,
+    );
+    await assert.rejects(
+      db.exec(`insert into storage.objects values('memories','${other}/x')`),
+      /row-level/,
+    );
+    await db.exec("set role anon");
+    await assert.rejects(
+      db.query("select * from entries"),
+      /permission denied/,
+    );
+    assert.equal(
+      (await db.query("select * from storage.objects")).rows.length,
+      0,
+    );
+  } finally {
+    await db.close();
+  }
+});
