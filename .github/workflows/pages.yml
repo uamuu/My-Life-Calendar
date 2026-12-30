@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       verified:
-        description: "Owner login, RLS, storage and two-device sync verified on the new project"
+        description: "Confirm live owner login, anonymous access denial, private bucket, local RLS and simulated sync tests"
         type: boolean
         required: true
         default: false
@@ -42,4 +42,4 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
       - name: Check HTTPS
-        run: curl --retry 6 --retry-all-errors --fail --silent --show-error "${{ steps.deployment.outputs.page_url }}" | grep 'My Life Calendar'
+        run: curl --retry 6 --retry-all-errors --fail --silent --show-error "${{ steps.deployment.outputs.page_url }}" | grep 'Calendar with U'

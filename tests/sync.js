@@ -69,6 +69,9 @@ async function device() {
 try {
   browser = await chromium.launch({ channel: "chrome" });
   const a = await device();
+  await a.evaluate(() => sessionStorage.clear());
+  await a.reload();
+  await a.waitForSelector(".cell");
   await a.click("header .gold");
   await a.fill("[name=title]", "Version 1");
   await a.check("[name=remind]");
@@ -97,6 +100,10 @@ try {
   assert.equal(data.size, 1);
   assert.equal(await b.locator(".alerts sup").count(), 0);
   assert.equal([...data.values()][0].rev, 3);
+  await a.click('a[href="#settings"]');
+  await a.click('[data-do="logout"]');
+  await a.waitForSelector("#remember");
+  assert.equal(await a.evaluate(() => Object.keys(localStorage).some(k=>k.endsWith("-auth-token"))),false);
   console.log("Simulated Auth + two clients: insert, update, deletion passed");
 } finally {
   await browser?.close();

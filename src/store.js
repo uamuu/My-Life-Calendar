@@ -4,10 +4,29 @@ const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_KEY;
 if (key && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))
   throw Error("Use a publishable key");
+const rememberKey = "calendar-remember-" + url;
+export function rememberDevice(remember) {
+  if (remember) localStorage.setItem(rememberKey, "yes");
+  else localStorage.removeItem(rememberKey);
+}
+function authStore() {
+  return localStorage.getItem(rememberKey) ? localStorage : sessionStorage;
+}
+const authStorage = {
+  getItem: (key) => authStore().getItem(key),
+  setItem(key, value) {
+    authStore().setItem(key, value);
+    (authStore() === localStorage ? sessionStorage : localStorage).removeItem(key);
+  },
+  removeItem(key) {
+    sessionStorage.removeItem(key);
+    localStorage.removeItem(key);
+  },
+};
 export const cloud =
   url && key
     ? createClient(url, key, {
-        auth: { storage: sessionStorage, detectSessionInUrl: false },
+        auth: { storage: authStorage, detectSessionInUrl: false },
       })
     : null;
 export const preview =

@@ -30,6 +30,7 @@ import {
 import { reminders, day, shift, weekday, count } from "./core";
 import {
   cloud,
+  rememberDevice,
   preview,
   openStore,
   write,
@@ -757,6 +758,7 @@ async function action(value) {
       )
         return;
       await cloud.auth.signOut({ scope: "local" });
+      rememberDevice(false);
       sessionStorage.removeItem(
         "verified-" + import.meta.env.VITE_SUPABASE_URL,
       );
@@ -848,17 +850,18 @@ async function init() {
       return;
     } catch {}
   }
-  app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></h2><form><input type="email" name="email" required placeholder="Email"><input type="password" name="password" required placeholder="Password"><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
+  app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></h2><form><input type="email" autocomplete="username" name="email" required placeholder="Email"><input type="password" autocomplete="current-password" name="password" required placeholder="Password"><label><input type="checkbox" id="remember" checked> จำฉันบนเครื่องส่วนตัว · Stay signed in</label><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
   icons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
     f.querySelector("button").disabled = true;
     try {
+      rememberDevice($("#remember").checked);
       const { error } = await cloud.auth.signInWithPassword(
         Object.fromEntries(new FormData(f)),
       );
-      f.reset();
+      f.elements.password.value = "";
       if (error) throw error;
       await authorize();
     } catch {
