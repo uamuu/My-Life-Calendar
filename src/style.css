@@ -680,3 +680,8 @@ sup {
     padding: 9px;
   }
 }
+.mobile-logo { display:none }
+@media(max-width:1150px){
+  article .mobile-logo { display:block; width:105px }
+  article div small { display:none }
+}

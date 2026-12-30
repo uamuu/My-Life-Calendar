@@ -509,7 +509,7 @@ ${items
     ),
   )
   .join("")}
-${p === 0 ? `<article><canvas></canvas><div><small>MY LIFE &nbsp; / &nbsp; ${fmt(today, { year: "numeric" })}</small><h1>${fmt(today, { weekday: "long", day: "numeric", month: "long" })}</h1><span>${t("ทุกวันมีสีสันตามเรื่องราวที่เราได้พบเจอ", "Every day takes its colour from the stories we live.")}</span></div></article>` : ""}
+${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(today, { year: "numeric" })}</small><h1>${fmt(today, { weekday: "long", day: "numeric", month: "long" })}</h1><span>${t("ทุกวันมีสีสันตามเรื่องราวที่เราได้พบเจอ", "Every day takes its colour from the stories we live.")}</span></div></article>` : ""}
 ${content(p)}</main>`;
   showStatus();
   icons();
@@ -870,4 +870,4 @@ async function init() {
 }
 init().catch(fail);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
