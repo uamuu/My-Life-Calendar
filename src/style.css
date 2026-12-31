@@ -751,6 +751,7 @@ sup {
 }
 .paper > span {
   grid-area: 1/1;
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   border-radius: 17px;
   display: grid;
@@ -777,6 +778,20 @@ sup {
   transform: rotateY(180deg);
   background: #164d9a;
   color: white;
+}
+@media (max-width: 850px) {
+  .layout > aside {
+    display: contents;
+  }
+  .daily-note {
+    order: -1;
+    margin-bottom: 12px;
+  }
+  .daily-note .paper > span {
+    min-height: 108px;
+    padding: 14px 17px;
+    gap: 4px;
+  }
 }
 .daily-note[aria-pressed="true"] .paper {
   transform: rotateY(180deg);

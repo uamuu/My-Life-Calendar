@@ -133,6 +133,11 @@ try {
   await a.click('[data-do="today"]');
   await a.evaluate(() => window.scrollTo(0, 0));
   await a.waitForSelector("#weather b");
+  await a.click(".daily-note");
+  await a.waitForSelector('.daily-note[aria-pressed="false"]');
+  const note = await a.locator(".daily-note").boundingBox();
+  const grid = await a.locator(".calendar").boundingBox();
+  assert.ok(note.y + note.height <= grid.y && note.y + note.height < 600);
   await a.waitForTimeout(500);
   await a.screenshot({ path: "weather.png" });
   await a.evaluate(() => (document.body.dataset.theme = "night"));

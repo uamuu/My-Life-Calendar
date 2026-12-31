@@ -406,6 +406,7 @@ function content(p) {
       "Important dates, holidays, goals and reminders for today and the next 7 days",
     );
     return (
+      dailyCard(today,t) +
       phoneButton(t) +
       '<p class="hint">' +
       hint +
@@ -975,6 +976,7 @@ window.onhashchange = () => {
   date = today;
   view = 0;
   render();
+  window.scrollTo(0,0);
 };
 window.onresize = () => {
   if ($("canvas")) landscape($("canvas"));
