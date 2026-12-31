@@ -1,6 +1,9 @@
-﻿import "@fontsource/dm-sans/latin-500.css";
-import "@fontsource/noto-sans-thai/thai-400.css";
-import "@fontsource/noto-sans-thai/thai-600.css";
+import { forecast, locate } from "./weather";
+import { holidaysForYear, thaiDays } from "./dates";
+import { phoneButton, togglePhone } from "./phone";
+import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans-thai/thai-400.css";
+import "@fontsource/ibm-plex-sans-thai/thai-600.css";
 import "./style.css";
 import {
   createIcons,
@@ -27,7 +30,18 @@ import {
   Search,
   Palette,
 } from "lucide";
-import { reminders, day, shift, weekday, count } from "./core";
+import { dailyCard, flip } from "./daily";
+import {
+  weekdays,
+  sixDays,
+  onDuty,
+  progress,
+  reminders,
+  day,
+  shift,
+  weekday,
+  count,
+} from "./core";
 import {
   cloud,
   rememberDevice,
@@ -139,6 +153,7 @@ const titles = () =>
     ],
   );
 const types = () => ({
+  internship: t("ฝึกงาน", "Internship"),
   event: t("กิจกรรม", "Event"),
   holiday: t("วันหยุด", "Holiday"),
   goal: t("เป้าหมาย", "Goal"),
@@ -177,7 +192,57 @@ const rows = () =>
     .filter((x) => !x.deleted && x.id !== "prefs")
     .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 const find = (id) => items.find((x) => x.id === id);
-const at = (d) => rows().filter((x) => x.date === d && x.kind !== "mood");
+const extras = (d) =>
+  holidaysForYear(d.slice(0, 4), prefs.lang === "en").filter(
+    (x) => prefs[x.group] !== "off",
+  );
+const upcoming = () =>
+  reminders(
+    [
+      ...rows(),
+      ...[...new Set([today.slice(0, 4), shift(today, 7).slice(0, 4)])].flatMap(
+        extras,
+      ),
+    ],
+    today,
+  );
+const holidays = (first = today, last = first) =>
+  rows()
+    .filter((x) => x.kind === "holiday")
+    .map((x) => x.date)
+    .concat(prefs.excludeThai === "yes" ? thaiDays(first, last) : []);
+function at(d) {
+  const off = holidays(d);
+  return [...rows(), ...extras(d)].flatMap((x) =>
+    x.kind === "internship"
+      ? onDuty(x, d, off)
+        ? [{ ...x, date: d }]
+        : []
+      : x.date === d && x.kind !== "mood"
+        ? [x]
+        : [],
+  );
+}
+function internships(list) {
+  const plans = list.filter((x) => x.kind === "internship");
+  return card(
+    t("ตารางฝึกงาน", "Internship schedule"),
+    plans
+      .map((x) => {
+        const { total, left } = progress(x, today, holidays(x.start, x.date));
+        return `<button class="entry schedule" data-do="edit:${x.id}"><span><b>${esc(x.title)}</b><small>${fmt(x.start)} – ${fmt(x.date)}</small><small>${x.days.map((d) => fmt(shift("2024-01-07", d), { weekday: "short" })).join(" · ")}</small><progress value="${total - left}" max="${total || 1}"></progress><small>${t("เหลือ " + left + " จาก " + total + " วัน · ไม่รวมวันนี้", left + " of " + total + " days left · excludes today")}</small></span>${icon("chevron-right")}</button>`;
+      })
+      .join("") ||
+      btn(
+        "new:internship",
+        t("กำหนดวันเริ่มและวันสิ้นสุด", "Set start and end dates"),
+        "calendar-plus",
+        "outline",
+      ),
+    "new:internship",
+    "calendar-days",
+  );
+}
 const mood = (d) => rows().find((x) => x.id === "m-" + d);
 const empty = (msg) =>
   `<p class="empty">${msg || t("ยังไม่มีรายการ", "Nothing here yet")}</p>`;
@@ -266,9 +331,8 @@ function listing(list, days = false) {
           today,
           x.date,
           x.work,
-          rows()
-            .filter((r) => r.kind === "holiday")
-            .map((r) => r.date),
+          x.work ? holidays(today, x.date) : [],
+          x.days,
         );
         return `<button class="entry" data-do="edit:${x.id}"><i style="background:${x.color}"></i><span><b>${x.done ? "✓ " : ""}${esc(x.title)}</b><small>${fmt(x.date)} ${esc(x.time)} · ${esc(x.category || types()[x.kind])}</small></span>${days ? `<strong>${x.date < today ? t("ผ่านแล้ว", "Past") : n + " " + (x.work ? t("วันทำงาน", "workdays") : t("วัน", "days"))}</strong>` : icon("chevron-right")}</button>`;
       })
@@ -336,12 +400,13 @@ ${
 }
 function content(p) {
   if (p === 8) {
-    const list = reminders(rows(), today);
+    const list = upcoming();
     const hint = t(
       "วันสำคัญ วันหยุด เป้าหมาย และกิจกรรมที่เลือกให้เตือน ตั้งแต่วันนี้ถึงอีก 7 วัน",
       "Important dates, holidays, goals and reminders for today and the next 7 days",
     );
     return (
+      phoneButton(t) +
       '<p class="hint">' +
       hint +
       "</p>" +
@@ -404,6 +469,7 @@ function content(p) {
   if (p <= 3) {
     if (p === 2)
       return (
+        internships(list) +
         card(
           titles()[2],
           listing(
@@ -414,7 +480,7 @@ function content(p) {
           "hourglass",
         ) +
         card(
-          t("วันหยุด · ไม่นับเสาร์และอาทิตย์", "Holidays · Weekends excluded"),
+          t("วันหยุดที่ไม่นับเป็นวันทำงาน", "Holidays excluded from workdays"),
           listing(list.filter((x) => x.kind === "holiday")),
           "new:holiday",
         )
@@ -425,7 +491,7 @@ function content(p) {
           `<p>${face(i)} ${m} · ${list.filter((x) => x.kind === "mood" && x.index === i && x.date.startsWith(date.slice(0, 7))).length}</p>`,
       )
       .join("");
-    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : daily + feeling + (p === 0 ? coming : "")}</aside></div>`;
+    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? internships(list.filter((x) => x.date >= today)) + goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + feeling + (p === 0 ? coming : "")}</aside></div>`;
   }
   if (p === 4)
     return card(
@@ -452,7 +518,7 @@ function content(p) {
   return (
     card(
       titles()[p],
-      `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme) : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
+      `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme || "auto") : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>" + ["thai", "islam", "excludeThai"].map((k, i) => select(k, t(["วันสำคัญไทย", "วันสำคัญอิสลาม (ประมาณการ)", "หักวันหยุดไทยจากวันทำงานและฝึกงาน"][i], ["Thai dates", "Islamic dates (estimated)", "Exclude Thai holidays from working days"][i]), i === 2 ? ["no", "yes"] : ["on", "off"], i === 2 ? t(["ไม่หัก", "หัก"], ["No", "Yes"]) : t(["แสดง", "ซ่อน"], ["Show", "Hide"]), prefs[k])).join("") + "<small>" + t("อิงวันสำคัญและวันหยุดธนาคาร 2569–70 ปีอื่นแสดงวันคงที่ • วันอิสลามใช้ปฏิทินอุมมุลกุรอ โปรดยึดประกาศจุฬาราชมนตรี", "Thai dates and bank holidays 2026–27, fixed dates otherwise. Umm al-Qura estimates, check local announcements.") + "</small>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
       null,
       symbols[p],
     ) +
@@ -486,17 +552,13 @@ function render() {
   let p = Math.max(0, pages.indexOf(location.hash.slice(1)));
   let hour = (new Date().getUTCHours() + 7) % 24;
   document.body.dataset.theme =
-    prefs.theme === "auto"
-      ? hour < 6 || hour >= 19
-        ? "night"
-        : hour < 10
-          ? "morning"
-          : hour < 16
-            ? "day"
-            : "sunset"
-      : prefs.theme || "night";
+    !prefs.theme || prefs.theme === "auto"
+      ? hour >= 6 && hour < 18
+        ? "day"
+        : "night"
+      : prefs.theme;
   document.documentElement.lang = prefs.lang || "th";
-  const alerts = reminders(rows(), today);
+  const alerts = upcoming();
   const badge = alerts.length ? "<sup>" + alerts.length + "</sup>" : "";
   app.innerHTML = `<nav><div class="brand"><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></div>${[0, 1, 2, 3, 4, 5, 8, 6, 7].map((i) => `<a class="${p === i ? "active" : ""}" href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2><a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory", null, null, "countdown"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
 ${items
@@ -510,11 +572,14 @@ ${items
     ),
   )
   .join("")}
-${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(today, { year: "numeric" })}</small><h1>${fmt(today, { weekday: "long", day: "numeric", month: "long" })}</h1><span>${t("ทุกวันมีสีสันตามเรื่องราวที่เราได้พบเจอ", "Every day takes its colour from the stories we live.")}</span></div></article>` : ""}
+${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
 ${content(p)}</main>`;
   showStatus();
   icons();
-  if ($("canvas")) landscape($("canvas"));
+  if ($("canvas")) {
+    landscape($("canvas"));
+    forecast($("#weather"), date, t).catch(fail);
+  }
   if ($("#prefs"))
     $("#prefs").onsubmit = (e) => {
       e.preventDefault();
@@ -554,7 +619,7 @@ function editor(x) {
 <input required name="title" maxlength="160" placeholder="${t("ชื่อรายการ", "Title")}" value="${esc(x.title)}">
 <div class="pair">${select("kind", t("ประเภท", "Type"), Object.keys(types()), Object.values(types()), x.kind)}
 <label>${t("หมวดหมู่", "Category")}<input name="category" value="${esc(x.category)}"></label>
-<label>${t("วันที่", "Date")}<input required type="date" min="1000-01-01" max="9999-12-31" name="date" value="${x.date}"></label>
+<label><span id="date-label">${t("วันที่", "Date")}</span><input required type="date" min="1000-01-01" max="9999-12-31" name="date" value="${x.date}"></label>
 <label>${t("เวลา", "Time")}<input type="time" name="time" value="${esc(x.time)}"></label></div>
 <div class="swatches">${colors.map((c, i) => `<input type="radio" aria-label="${c}" name="color" style="background:${c}" value="${c}" ${(x.color || colors[0]) === c ? "checked" : ""}>`).join("")}</div>
 <textarea name="note" rows="4" placeholder="${t("บันทึกเรื่องราว…", "Notes…")}">${esc(x.note)}</textarea>
@@ -563,16 +628,64 @@ function editor(x) {
 <footer>${x.id ? btn("delete:" + x.id, t("ลบ", "Delete"), "trash-2") : ""}<button class="gold">${t("บันทึก", "Save")}</button></footer></form>`,
   );
   const f = $("#edit");
-  const special = () =>
-    ($("#special").innerHTML =
-      f.kind.value === "countdown"
-        ? check(
-            "work",
-            t("เฉพาะวันทำงาน (ไม่รวมวันนี้)", "Workdays only (excluding today)"),
-          )
-        : f.kind.value === "goal"
-          ? check("done", t("สำเร็จแล้ว", "Completed"))
-          : "");
+  const workFields = () => {
+    const section = $("#work-fields");
+    if (!section) return;
+    const internship = f.kind.value === "internship";
+    const enabled = internship || f.elements.work?.checked;
+    section.disabled = !enabled;
+    section.hidden = !enabled;
+    if (!enabled) return;
+    const selected = [...section.querySelectorAll("input:checked")].map((box) =>
+      Number(box.value),
+    );
+    section
+      .querySelector("input")
+      .setCustomValidity(
+        selected.length
+          ? ""
+          : t("เลือกวันทำงานอย่างน้อยหนึ่งวัน", "Choose at least one weekday"),
+      );
+    if (internship) f.elements.start.max = f.elements.date.value;
+    const start = internship ? f.elements.start.value : today;
+    const end = f.elements.date.value;
+    section.querySelector("small").textContent =
+      start && end && start <= end
+        ? count(
+            internship ? shift(start, -1) : start,
+            end,
+            true,
+            holidays(start, end),
+            selected,
+          ) + t(" วันทำงาน · หักวันหยุดแล้ว", " workdays · holidays excluded")
+        : "";
+  };
+  const special = () => {
+    const internship = f.kind.value === "internship";
+    $("#date-label").textContent = internship
+      ? t("วันสิ้นสุด", "End date")
+      : t("วันที่", "Date");
+    const selected = x.days || (internship ? sixDays : weekdays);
+    const fields = `<fieldset id="work-fields"><legend>${t("เลือกวันทำงาน", "Workdays")}</legend><div class="week-picks">${[...sixDays, 0].map((d) => `<label><input type="checkbox" value="${d}" ${selected.includes(d) ? "checked" : ""}><span>${fmt(shift("2024-01-07", d), { weekday: "short" })}</span></label>`).join("")}</div><small></small></fieldset>`;
+    if (internship) {
+      $("#special").innerHTML =
+        `<label>${t("วันเริ่มฝึกงาน", "Start date")}<input type="date" name="start" min="1000-01-01" required value="${x.start || x.date}"></label>` +
+        fields;
+    } else
+      $("#special").innerHTML =
+        f.kind.value === "countdown"
+          ? check(
+              "work",
+              t("เฉพาะวันทำงาน (ไม่รวมวันนี้)", "Workdays only (excluding today)"),
+            ) + fields
+          : f.kind.value === "goal"
+            ? check("done", t("สำเร็จแล้ว", "Completed"))
+            : "";
+    workFields();
+  };
+  f.oninput = (e) => {
+    if (e.target !== f.kind) workFields();
+  };
   special();
   f.kind.onchange = special;
   const img = f.querySelector("img");
@@ -589,6 +702,12 @@ function editor(x) {
     submit.disabled = true;
     try {
       const data = Object.fromEntries(new FormData(f));
+      if (data.kind === "internship" || data.work) {
+        data.days = [...f.querySelectorAll("#work-fields input:checked")].map(
+          (box) => Number(box.value),
+        );
+        if (!data.days.length) throw Error();
+      }
       if (!data.title.trim()) throw Error();
       const file = f.querySelector("[type=file]").files[0];
       if (file) {
@@ -642,6 +761,9 @@ async function restore(file) {
     if (x.id === "prefs") {
       changes.push({
         id: "prefs",
+        thai: x.thai === "off" ? "off" : "on",
+        islam: x.islam === "off" ? "off" : "on",
+        excludeThai: x.excludeThai === "yes" ? "yes" : "no",
         theme: String(x.theme || "night"),
         era: x.era === "ce" ? "ce" : "be",
         lang: x.lang === "en" ? "en" : "th",
@@ -680,6 +802,24 @@ async function restore(file) {
       star: !!x.star,
       remind: !!x.remind,
     };
+    if (kind === "internship" || x.days) {
+      if (
+        !Array.isArray(x.days) ||
+        !x.days.length ||
+        x.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6)
+      )
+        throw Error();
+      data.days = [...new Set(x.days)];
+      if (kind === "internship") {
+        if (
+          !/^\d{4}-\d\d-\d\d$/.test(x.start) ||
+          shift(x.start, 0) !== x.start ||
+          x.start > date
+        )
+          throw Error();
+        data.start = x.start;
+      }
+    }
     if (x.image) {
       if (
         !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(x.image) ||
@@ -705,13 +845,54 @@ async function action(value) {
   const [op, id] = value.split(":");
   const x = find(id);
   switch (op) {
+    case "flip":
+      return flip(today);
     case "menu":
       $("nav").classList.toggle("open");
       return;
     case "new":
       return editor({ date, kind: id });
+    case "locate":
+      return locate(t, render, notice);
+    case "phone":
+      return togglePhone(cloud, t, notice);
     case "edit":
+      if (!x && /^(thai|islam)/.test(id)) {
+        const special = extras(id.slice(-10)).find((item) => item.id === id);
+        return popup(
+          esc(special.title),
+          "<p>" +
+            fmt(special.date) +
+            "</p><p>" +
+            (special.group === "thai"
+              ? t(
+                  "วันสำคัญไทย • ตรวจสอบวันหยุดกับสถานที่ฝึกงาน",
+                  "Check your workplace holiday schedule",
+                )
+              : t(
+                  "วันที่โดยประมาณ โปรดตรวจประกาศจุฬาราชมนตรี",
+                  "Estimated date, check local moon sighting",
+                )) +
+            "</p>" +
+            btn(
+              "holiday:" + id,
+              t("เพิ่มเป็นวันหยุดส่วนตัว", "Add personal holiday"),
+              "plus",
+              "gold",
+            ),
+        );
+      }
       return editor(x);
+    case "holiday": {
+      const special = extras(id.slice(-10)).find((item) => item.id === id);
+      modal.close();
+      return editor({
+        kind: "holiday",
+        title: special.title,
+        date: special.date,
+      });
+    }
+
     case "delete":
       if (confirm(t("ลบรายการนี้หรือไม่?", "Delete entry?")))
         await save([{ id, deleted: true }], [modal.original || x]);
@@ -814,6 +995,16 @@ async function start(uid) {
   refresh();
   setInterval(() => {
     if (document.hidden) return;
+    const autoTheme =
+      (new Date().getUTCHours() + 7) % 24 >= 6 &&
+      (new Date().getUTCHours() + 7) % 24 < 18
+        ? "day"
+        : "night";
+    if (
+      (!prefs.theme || prefs.theme === "auto") &&
+      document.body.dataset.theme !== autoTheme
+    )
+      document.body.dataset.theme = autoTheme;
     if (today !== day()) {
       if (date === today) date = day();
       today = day();
@@ -823,6 +1014,11 @@ async function start(uid) {
   }, 30000);
 }
 async function init() {
+  document.body.dataset.theme =
+    (new Date().getUTCHours() + 7) % 24 >= 6 &&
+    (new Date().getUTCHours() + 7) % 24 < 18
+      ? "day"
+      : "night";
   if (preview) return start("demo");
   if (!cloud) {
     app.textContent = "กรุณาตั้งค่า Supabase · Configuration required";

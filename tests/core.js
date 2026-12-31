@@ -1,6 +1,43 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
+import { airIndex } from "../src/weather.js";
+import { holidaysForYear } from "../src/dates.js";
+test("Thai dates, estimated Islamic events and daily PM bands", () => {
+  const dates = holidaysForYear("2027");
+  assert.ok(dates.some((x) => x.date === "2027-02-22" && x.group === "thai"));
+  assert.ok(dates.filter((x) => x.group === "islam").length >= 9);
+  assert.deepEqual(
+    [15, 15.1, 25, 25.1, 37.5, 37.6, 75, 75.1].map(airIndex),
+    [0, 1, 1, 2, 2, 3, 3, 4],
+  );
+});
 import assert from "node:assert/strict";
-import { count, day, shift, merge } from "../src/core.js";
+import {
+  count,
+  day,
+  shift,
+  merge,
+  progress,
+  sixDays,
+  onDuty,
+} from "../src/core.js";
+test("internship range, Saturday, holidays and custom weeks", () => {
+  const x = {
+    kind: "internship",
+    start: "2027-01-04",
+    date: "2027-01-16",
+    days: sixDays,
+  };
+  const off = ["2027-01-09", "2027-01-09", "2027-01-10"];
+  assert.deepEqual(progress(x, "2027-01-01", off), { total: 11, left: 11 });
+  assert.deepEqual(progress(x, "2027-01-04", off), { total: 11, left: 10 });
+  assert.deepEqual(progress(x, "2027-01-16", off), { total: 11, left: 0 });
+  assert.equal(onDuty(x, "2027-01-16", off), true);
+  assert.equal(onDuty(x, "2027-01-09", off), false);
+  assert.equal(onDuty(x, "2027-01-17", off), false);
+  assert.equal(count("2027-01-03", "2027-01-17", true, off, [0, 2, 6]), 4);
+  assert.equal(count("2027-01-03", "2027-01-17", true, off), 10);
+});
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 test("Bangkok midnight and leap year", () => {
@@ -64,7 +101,27 @@ update entries set rev=2 where rev=1;`);
       db.exec(`insert into storage.objects values('memories','${other}/x')`),
       /row-level/,
     );
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/push.sql", "utf8").replaceAll(
+        "DIGEST_HASH",
+        createHash("sha256").update("sample").digest("hex"),
+      ),
+    );
+    await db.exec("set role authenticated");
+    await assert.rejects(
+      db.exec(`insert into calendar_devices values('${other}','{}')`),
+      /row-level/,
+    );
     await db.exec("set role anon");
+    await assert.rejects(
+      db.query("select public.calendar_digest('incorrect')"),
+    );
+    assert.equal(
+      (await db.query("select public.calendar_digest('sample') as digest"))
+        .rows[0].digest.count,
+      0,
+    );
     await assert.rejects(
       db.query("select * from entries"),
       /permission denied/,

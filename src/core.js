@@ -22,16 +22,40 @@ export function shift(d, n, months = 0) {
   return x.toISOString().slice(0, 10);
 }
 export const weekday = (d) => new Date(d).getUTCDay();
-export function count(start, end, work, holidays = []) {
+export const weekdays = [1, 2, 3, 4, 5];
+export const sixDays = [...weekdays, 6];
+export function count(start, end, work, holidays = [], days = weekdays) {
   if (end <= start) return 0;
   const n = (Date.parse(end) - Date.parse(start)) / 86400000;
   if (!work) return n;
-  let total = Math.floor(n / 7) * 5;
+  const selected = new Set(days);
+  let total = Math.floor(n / 7) * selected.size;
   for (let i = 1; i <= n % 7; i++)
-    if (![0, 6].includes((weekday(start) + i) % 7)) total++;
+    if (selected.has((weekday(start) + i) % 7)) total++;
   for (const h of new Set(holidays))
-    if (h > start && h <= end && ![0, 6].includes(weekday(h))) total--;
+    if (h > start && h <= end && selected.has(weekday(h))) total--;
   return total;
+}
+export function onDuty(x, d, holidays) {
+  return (
+    x.kind === "internship" &&
+    d >= x.start &&
+    d <= x.date &&
+    x.days.includes(weekday(d)) &&
+    !holidays.includes(d)
+  );
+}
+export function progress(x, today, holidays) {
+  const before = shift(x.start, -1);
+  const total = count(before, x.date, true, holidays, x.days);
+  const left = count(
+    today < before ? before : today,
+    x.date,
+    true,
+    holidays,
+    x.days,
+  );
+  return { total, left };
 }
 export function merge(local, remote) {
   const map = new Map(local.map((x) => [x.id, x]));
@@ -59,7 +83,9 @@ export function reminders(rows, today) {
         x.date <= end &&
         (x.remind ||
           x.star ||
-          ["countdown", "holiday", "goal", "memory"].includes(x.kind)),
+          ["countdown", "holiday", "goal", "memory", "internship"].includes(
+            x.kind,
+          )),
     )
     .sort((a, b) =>
       (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")),

@@ -24,15 +24,15 @@ try {
   await click("new:event");
   await page.fill("[name=title]", "Sample");
   await page.click("#edit .gold");
-  await page.click(".entry");
+  await page.click('.entry:has-text("Sample")');
   await page.fill("[name=title]", "Updated");
   await page.click("#edit .gold");
   await page.waitForSelector('.entry:has-text("Updated")');
   await page.reload();
-  await page.click(".entry");
+  await page.click('.entry:has-text("Updated")');
   page.once("dialog", (d) => d.accept());
   await page.click('[data-do^="delete:"]');
-  await page.waitForSelector(".entry", { state: "detached" });
+  await page.waitForSelector('.entry:has-text("Updated")', { state: "detached" });
   await click("feel:1");
   await page.waitForSelector(".chosen");
   await click("view:1");

@@ -11,7 +11,7 @@ body {
   margin: 0;
   font:
     15px/1.55 "DM Sans",
-    "Noto Sans Thai",
+    "IBM Plex Sans Thai",
     sans-serif;
   color-scheme: dark;
 }
@@ -680,8 +680,305 @@ sup {
     padding: 9px;
   }
 }
-.mobile-logo { display:none }
-@media(max-width:1150px){
-  article .mobile-logo { display:block; width:105px }
-  article div small { display:none }
+.mobile-logo {
+  display: none;
+}
+.schedule progress {
+  display: block;
+  margin: 10px 0;
+  width: 100%;
+  height: 8px;
+  accent-color: #3385ff;
+}
+#work-fields {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 14px 0 4px;
+}
+#work-fields legend {
+  font-size: 14px;
+}
+.week-picks {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0;
+}
+.week-picks label {
+  position: relative;
+  cursor: pointer;
+  display: block;
+}
+.week-picks input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.week-picks span {
+  display: block;
+  border-radius: 9px;
+  text-align: center;
+  padding: 10px 0;
+  background: #303030;
+  font-size: 13px;
+}
+.week-picks input:checked + span {
+  background: #ffb600;
+  color: #111;
+  font-weight: 600;
+}
+.week-picks input:focus-visible + span {
+  outline: 2px solid #86bdff;
+}
+.daily-note {
+  width: 100%;
+  perspective: 900px;
+  padding: 0;
+  margin-bottom: 18px;
+  border-radius: 17px;
+  text-align: left;
+}
+.paper {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.25, 1);
+  width: 100%;
+}
+.paper > span {
+  grid-area: 1/1;
+  backface-visibility: hidden;
+  border-radius: 17px;
+  display: grid;
+  align-content: space-between;
+  gap: 10px;
+  padding: 18px 20px;
+  min-height: 145px;
+  color: #101828;
+  background: #ffbd29;
+  box-shadow: inset 0 -4px #0002;
+}
+.paper b {
+  font-size: 19px;
+  line-height: 1.45;
+}
+.paper small {
+  color: inherit;
+}
+.paper small:last-child {
+  text-align: right;
+  font-size: 12px;
+}
+.paper .back {
+  transform: rotateY(180deg);
+  background: #164d9a;
+  color: white;
+}
+.daily-note[aria-pressed="true"] .paper {
+  transform: rotateY(180deg);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .daily-note[aria-pressed="false"]:hover .paper {
+    transform: rotateX(4deg) rotateY(-6deg) translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .paper [aria-hidden="true"] {
+    visibility: hidden;
+  }
+}
+@media (max-width: 850px) {
+  .layout > div > section:nth-child(3) {
+    order: 4;
+  }
+}
+@media (max-width: 1150px) {
+  article .mobile-logo {
+    display: block;
+    width: 105px;
+  }
+  article div small {
+    display: none;
+  }
+}
+
+/* Daylight and midnight */
+body[data-theme="night"] {
+  background: #080e1b;
+  --surface: #111b2d;
+  --line: #24324a;
+  --muted: #aec0d7;
+}
+body[data-theme="night"] nav {
+  background: #0c1525;
+  border-color: #20304a;
+}
+body[data-theme="night"] :is(input, select, textarea, .tabs) {
+  background: #0b1323;
+  border-color: #33425a;
+}
+body[data-theme="day"] {
+  color-scheme: light;
+  background: #f2f6fc;
+  color: #142847;
+  --surface: white;
+  --muted: #526883;
+  --line: #dee7f3;
+  --gold: #ffb600;
+}
+body[data-theme="day"] :is(section, dialog, nav) {
+  background: white;
+  border-color: #dfe7f2;
+  box-shadow: 0 5px 18px #17305c07;
+}
+body[data-theme="day"] :is(nav a, #status, label, .hint) {
+  color: #425777;
+}
+body[data-theme="day"] :is(input, select, textarea, .tabs, .week-picks span) {
+  background: #f1f5fb;
+  color: #183358;
+  border-color: #d9e2ef;
+}
+body[data-theme="day"] .week-picks :checked + span {
+  background: #ffbf32;
+}
+body[data-theme="day"] :is(.active, .alerts, nav a.active, .entry strong) {
+  color: #1656b5;
+}
+body[data-theme="day"] :is(button:not(.gold, .daily-note), nav a):hover {
+  background: #eaf1fc;
+  color: #143761;
+}
+body[data-theme="day"] .outline {
+  border-color: #ccd8e9;
+}
+body[data-theme="day"] .dim {
+  color: #98a6b5;
+}
+body[data-theme="day"] .cell.selected {
+  background: #fff7e2;
+}
+body[data-theme="day"] .cell em {
+  color: #183451;
+}
+body[data-theme="day"] article {
+  background: #dcebff;
+  color: #092654;
+}
+body[data-theme="day"] article small {
+  color: #214b85;
+}
+body[data-theme="day"] article canvas {
+  mask-image: linear-gradient(90deg, transparent 8%, #000 49%);
+}
+article {
+  height: auto;
+  min-height: 216px;
+  padding: 19px 0;
+}
+article > div {
+  width: 100%;
+}
+article h1 {
+  margin: 4px 0;
+}
+#weather {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-width: 60%;
+  gap: 4px 14px;
+  font-size: 14px;
+}
+#weather button,
+#weather a {
+  padding: 1px 0;
+  font-size: inherit;
+  color: inherit;
+}
+#weather small {
+  display: block;
+  width: 100%;
+  letter-spacing: 0;
+  color: inherit;
+  font-size: 11px;
+}
+#weather b:last-of-type {
+  width: 100%;
+}
+#weather a {
+  text-decoration: underline;
+}
+#weather button:hover {
+  background: transparent;
+  color: inherit;
+}
+#weather b {
+  font-weight: 600;
+}
+.risk-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 3px;
+}
+body[data-theme="day"] article .mobile-logo {
+  filter: contrast(1.08);
+}
+body[data-theme="day"] #weather button:hover {
+  background: transparent;
+}
+@media (max-width: 850px) {
+  article {
+    min-height: 207px;
+    padding: 14px 0;
+  }
+  #weather {
+    max-width: 92%;
+    font-size: 13px;
+    gap: 3px 12px;
+  }
+  article canvas,
+  body[data-theme="day"] article canvas {
+    height: 58%;
+    top: 0;
+    width: 52%;
+    mask-image:
+      linear-gradient(90deg, transparent 12%, #000 50%),
+      linear-gradient(0deg, transparent, #000 32%);
+    mask-composite: intersect;
+  }
+  article h1 {
+    max-width: 66%;
+    font-size: clamp(18px, 5vw, 24px);
+  }
+  .calendar .cell {
+    font-size: 15px;
+  }
+}
+@media (max-width: 560px) {
+  #weather {
+    max-width: 100%;
+    line-height: 1.6;
+  }
+  .layout > div > section:nth-child(2) {
+    order: 0;
+  }
+  .layout > div > section:nth-child(3) {
+    order: 4;
+  }
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog {
+    padding: 17px;
+  }
+  .week-picks span {
+    font-size: 12px;
+  }
 }

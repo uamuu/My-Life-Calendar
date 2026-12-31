@@ -72,6 +72,15 @@ try {
   await a.evaluate(() => sessionStorage.clear());
   await a.reload();
   await a.waitForSelector(".cell");
+  await a.click(".daily-note");
+  await a.waitForSelector('.daily-note[aria-pressed="true"]');
+  const initial = Number(
+    await a
+      .locator(".alerts sup")
+      .first()
+      .textContent({ timeout: 700 })
+      .catch(() => 0),
+  );
   await a.click("header .gold");
   await a.fill("[name=title]", "Version 1");
   await a.check("[name=remind]");
@@ -85,7 +94,7 @@ try {
   const b = await device();
   await b.click("header .alerts");
   await b.waitForSelector("nav a.active[href*=notifications]");
-  assert.equal(await b.innerText(".alerts sup"), "1");
+  assert.equal(await b.innerText(".alerts sup"), String(initial + 1));
   await b.click('.entry:has-text("Version 1")');
   await b.fill("[name=title]", "Version 2");
   await b.click("#edit .gold");
@@ -96,14 +105,52 @@ try {
   await a.click('[data-do^="delete:"]');
   await synced(a);
   await b.click("#status");
-  await b.waitForSelector(".entry", { state: "detached" });
+  await b.waitForSelector('.entry:has-text("Version 2")', {
+    state: "detached",
+  });
   assert.equal(data.size, 1);
-  assert.equal(await b.locator(".alerts sup").count(), 0);
+  assert.equal(
+    Number(
+      await b
+        .locator(".alerts sup")
+        .textContent({ timeout: 700 })
+        .catch(() => 0),
+    ),
+    initial,
+  );
   assert.equal([...data.values()][0].rev, 3);
+  await a.click('[data-do="new:internship"]');
+  await a.fill("[name=title]", "Intern");
+  await a.fill("[name=date]", "2027-01-16");
+  await a.fill("[name=start]", "2027-01-04");
+  assert.equal(await a.locator("#work-fields :checked").count(), 6);
+  await a.click("#edit .gold");
+  await synced(a);
+  assert.equal(await a.locator(".schedule progress").getAttribute("max"), "12");
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.waitForTimeout(900);
+  await a.screenshot({ path: "updated.png" });
+  await a.click('[data-do="today"]');
+  await a.evaluate(() => window.scrollTo(0, 0));
+  await a.waitForSelector("#weather b");
+  await a.waitForTimeout(500);
+  await a.screenshot({ path: "weather.png" });
+  await a.evaluate(() => (document.body.dataset.theme = "night"));
+  await a.waitForTimeout(500);
+  await a.screenshot({ path: "dark.png" });
+  assert.ok(
+    await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await a.setViewportSize({ width: 1280, height: 900 });
   await a.click('a[href="#settings"]');
   await a.click('[data-do="logout"]');
   await a.waitForSelector("#remember");
-  assert.equal(await a.evaluate(() => Object.keys(localStorage).some(k=>k.endsWith("-auth-token"))),false);
+  assert.equal(
+    await a.evaluate(() =>
+      Object.keys(localStorage).some((k) => k.endsWith("-auth-token")),
+    ),
+    false,
+  );
   console.log("Simulated Auth + two clients: insert, update, deletion passed");
 } finally {
   await browser?.close();
