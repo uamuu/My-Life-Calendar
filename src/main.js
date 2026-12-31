@@ -1,3 +1,11 @@
+import { prayerPanel, tickPrayer } from "./prayer";
+import {
+  alarmAt,
+  checkAlarms,
+  downloadAlarm,
+  leads,
+  leadLabels,
+} from "./alarms";
 import { forecast, locate } from "./weather";
 import { holidaysForYear, thaiDays } from "./dates";
 import { phoneButton, togglePhone } from "./phone";
@@ -224,6 +232,10 @@ function at(d) {
         : [],
   );
 }
+function ring(total, left) {
+  const pct = total ? Math.round(((total - left) * 100) / total) : 0;
+  return `<span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle cx="50" cy="50" r="41" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></span>`;
+}
 function internships(list) {
   const plans = list.filter((x) => x.kind === "internship");
   return card(
@@ -231,7 +243,7 @@ function internships(list) {
     plans
       .map((x) => {
         const { total, left } = progress(x, today, holidays(x.start, x.date));
-        return `<button class="entry schedule" data-do="edit:${x.id}"><span><b>${esc(x.title)}</b><small>${fmt(x.start)} – ${fmt(x.date)}</small><small>${x.days.map((d) => fmt(shift("2024-01-07", d), { weekday: "short" })).join(" · ")}</small>${x.start<=internshipBreak[3] && x.date>=internshipBreak[0]?`<small>${t("หยุดปีใหม่","New Year break")} · ${fmt(internshipBreak[0])} – ${fmt(internshipBreak[3])}</small>`:""}<progress value="${total - left}" max="${total || 1}"></progress><small>${t("เหลือ " + left + " จาก " + total + " วัน · ไม่รวมวันนี้", left + " of " + total + " days left · excludes today")}</small></span>${icon("chevron-right")}</button>`;
+        return `<button class="entry schedule" data-do="edit:${x.id}">${ring(total, left)}<span><b>${esc(x.title)}</b><small>${fmt(x.start)} – ${fmt(x.date)}</small><small>${x.days.map((d) => fmt(shift("2024-01-07", d), { weekday: "short" })).join(" · ")}</small>${x.start <= internshipBreak[3] && x.date >= internshipBreak[0] ? `<small>${t("หยุดปีใหม่", "New Year break")} · ${fmt(internshipBreak[0])} – ${fmt(internshipBreak[3])}</small>` : ""}<small>${t("ผ่านแล้ว " + (total - left) + " วัน", total - left + " days elapsed")}</small><progress hidden value="${total - left}" max="${total || 1}"></progress><small>${t("เหลือ " + left + " จาก " + total + " วัน · ไม่รวมวันนี้", left + " of " + total + " days left · excludes today")}</small></span>${icon("chevron-right")}</button>`;
       })
       .join("") ||
       btn(
@@ -248,9 +260,10 @@ const mood = (d) => rows().find((x) => x.id === "m-" + d);
 const empty = (msg) =>
   `<p class="empty">${msg || t("ยังไม่มีรายการ", "Nothing here yet")}</p>`;
 function notice(msg) {
-  $("output").textContent = msg;
+  const target = modal.open ? modal.querySelector("output") : $("body>output");
+  target.textContent = msg;
   clearTimeout(timer);
-  timer = setTimeout(() => ($("output").textContent = ""), 4200);
+  timer = setTimeout(() => (target.textContent = ""), 6000);
 }
 function fail(err) {
   console.error(err?.code || err?.name);
@@ -303,7 +316,8 @@ async function refresh() {
       items = await sync();
     });
     status = "";
-    if (!modal.open && !$("input:focus")) render();
+    if (!modal.open && !$("input:focus,select:focus,details[open],nav.open"))
+      render();
   } catch {
     status = t("ซิงก์ไม่ได้ · ลองอีกครั้ง", "Sync failed · Retry");
   } finally {
@@ -335,7 +349,7 @@ function listing(list, days = false) {
           x.work ? holidays(today, x.date) : [],
           x.days,
         );
-        return `<button class="entry" data-do="edit:${x.id}"><i style="background:${x.color}"></i><span><b>${x.done ? "✓ " : ""}${esc(x.title)}</b><small>${fmt(x.date)} ${esc(x.time)} · ${esc(x.category || types()[x.kind])}</small></span>${days ? `<strong>${x.date < today ? t("ผ่านแล้ว", "Past") : n + " " + (x.work ? t("วันทำงาน", "workdays") : t("วัน", "days"))}</strong>` : icon("chevron-right")}</button>`;
+        return `<button class="entry" data-do="edit:${x.id}"><i style="background:${x.color}"></i><span><b>${x.done ? "✓ " : ""}${esc(x.title)}</b><small>${fmt(x.date)} ${esc(x.time)} · ${esc(x.category || types()[x.kind])}${x.lead ? " · " + t("เตือนก่อน ", "Alert ") + leadLabels(t)[leads.indexOf(x.lead)] : ""}</small></span>${days ? `<strong>${x.date < today ? t("ผ่านแล้ว", "Past") : n + " " + (x.work ? t("วันทำงาน", "workdays") : t("วัน", "days"))}</strong>` : icon("chevron-right")}</button>`;
       })
       .join("") || empty()
   );
@@ -407,7 +421,7 @@ function content(p) {
       "Important dates, holidays, goals and reminders for today and the next 7 days",
     );
     return (
-      dailyCard(today,t) +
+      dailyCard(today, t) +
       phoneButton(t) +
       '<p class="hint">' +
       hint +
@@ -493,7 +507,7 @@ function content(p) {
           `<p>${face(i)} ${m} · ${list.filter((x) => x.kind === "mood" && x.index === i && x.date.startsWith(date.slice(0, 7))).length}</p>`,
       )
       .join("");
-    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? internships(list.filter((x) => x.date >= today)) + goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + feeling + (p === 0 ? coming : "")}</aside></div>`;
+    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? internships(list.filter((x) => x.date >= today)) + goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + (p === 0 ? prayerPanel(date, t, fmt) : "") + feeling + (p === 0 ? coming : "")}</aside></div>`;
   }
   if (p === 4)
     return card(
@@ -548,6 +562,11 @@ function journals() {
       ),
   );
 }
+function bottomBar(p) {
+  const link = (i) =>
+    `<a href="#${pages[i]}" ${p === i ? 'aria-current="page"' : ""}>${icon(symbols[i])}${titles()[i]}</a>`;
+  return `<div class="dock" role="navigation" aria-label="${t("ทางลัด", "Shortcuts")}">${link(0)}${link(1)}${btn("quick", "", "plus", "fab")}${link(4)}<button class="mobile" data-do="menu">${icon("menu")}${t("เพิ่มเติม", "More")}</button></div>`;
+}
 function render() {
   if (!ready) return;
   prefs = find("prefs") || {};
@@ -575,9 +594,35 @@ ${items
   )
   .join("")}
 ${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar-heart.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
-${content(p)}</main>`;
+${content(p)}</main>${bottomBar(p)}`;
+  tickPrayer();
+  if ($("#calculation"))
+    $("#calculation").onchange = (e) => {
+      localStorage.setItem("prayer-method", e.target.value);
+      render();
+    };
   showStatus();
   icons();
+  const grid = $(".calendar .grid");
+  if (grid) {
+    let start;
+    grid.ontouchstart = (e) => {
+      start = e.touches.length === 1 ? e.touches[0] : null;
+    };
+    grid.ontouchend = (e) => {
+      const end = e.changedTouches[0];
+      if (!start || !end || e.touches.length) return;
+      const delta = end.clientX - start.clientX;
+      if (
+        Math.abs(delta) > 65 &&
+        Math.abs(delta) > 2 * Math.abs(end.clientY - start.clientY)
+      ) {
+        if (e.cancelable) e.preventDefault();
+        action(delta < 0 ? "next" : "prev").catch(fail);
+      }
+      start = null;
+    };
+  }
   if ($("canvas")) {
     landscape($("canvas"));
     forecast($("#weather"), date, t).catch(fail);
@@ -623,6 +668,8 @@ function editor(x) {
 <label>${t("หมวดหมู่", "Category")}<input name="category" value="${esc(x.category)}"></label>
 <label><span id="date-label">${t("วันที่", "Date")}</span><input required type="date" min="1000-01-01" max="9999-12-31" name="date" value="${x.date}"></label>
 <label>${t("เวลา", "Time")}<input type="time" name="time" value="${esc(x.time)}"></label></div>
+<div id="lead-picker">${select("lead", t("เตือนก่อนนัด", "Remind me before"), leads, leadLabels(t), x.lead)}<small>${t("ตั้งเวลาไทย • เมื่อปิดเว็บ ให้เพิ่มไฟล์นัดลงปฏิทินมือถือหลังบันทึก", "Bangkok time • For offline alerts, add the saved appointment to your phone calendar.")}</small>
+${Number.isFinite(alarmAt(x)) ? btn("ics:" + x.id, t("เพิ่มนัดที่บันทึกไว้ลงปฏิทินมือถือ (.ics)", "Download saved reminder (.ics)"), "calendar-plus", "outline") : ""}</div>
 <div class="swatches">${colors.map((c, i) => `<input type="radio" aria-label="${c}" name="color" style="background:${c}" value="${c}" ${(x.color || colors[0]) === c ? "checked" : ""}>`).join("")}</div>
 <textarea name="note" rows="4" placeholder="${t("บันทึกเรื่องราว…", "Notes…")}">${esc(x.note)}</textarea>
 <div id="special"></div>${check("remind", t("แจ้งเตือนในแอปล่วงหน้า 7 วัน", "Remind me in the app 7 days before"))}${check("star", t("แสดงบนเส้นทางชีวิต", "Show on timeline"))}
@@ -664,6 +711,10 @@ function editor(x) {
   };
   const special = () => {
     const internship = f.kind.value === "internship";
+    $("#lead-picker").hidden = f.kind.value !== "event";
+    f.elements.lead.disabled = f.kind.value !== "event";
+    f.elements.time.required =
+      !f.elements.lead.disabled && !!f.elements.lead.value;
     $("#date-label").textContent = internship
       ? t("วันสิ้นสุด", "End date")
       : t("วันที่", "Date");
@@ -690,6 +741,11 @@ function editor(x) {
   };
   special();
   f.kind.onchange = special;
+  f.elements.lead.onchange = () => {
+    f.elements.time.required = !!f.elements.lead.value;
+    if (f.elements.time.required && !f.elements.time.value)
+      f.elements.time.focus();
+  };
   const img = f.querySelector("img");
   if (x.photo)
     getImage(x)
@@ -704,6 +760,7 @@ function editor(x) {
     submit.disabled = true;
     try {
       const data = Object.fromEntries(new FormData(f));
+      if (data.lead) data.remind = "on";
       if (data.kind === "internship" || data.work) {
         data.days = [...f.querySelectorAll("#work-fields input:checked")].map(
           (box) => Number(box.value),
@@ -725,7 +782,32 @@ function editor(x) {
         data.image = x.image;
       }
       date = data.date;
-      await save([{ ...data, id: x.id || uuid() }], base);
+      const saved = { ...data, id: x.id || uuid() };
+      await save([saved], base);
+      if (
+        data.lead &&
+        (!x.id ||
+          x.lead !== data.lead ||
+          x.date !== data.date ||
+          x.time !== data.time)
+      ) {
+        popup(
+          t("ตั้งเตือนก่อนนัดแล้ว", "Reminder saved"),
+          "<p>" +
+            t(
+              "เปิดเว็บไว้เพื่อรับการเตือนในแอป หากต้องการเตือนตอนปิดเว็บ ให้เปิดไฟล์นี้ในปฏิทินมือถือและตรวจการเตือนอีกครั้ง ไฟล์จะไม่อัปเดตเมื่อแก้ไขนัด",
+              "For reminders with the app closed, import and verify the alarm in your calendar. Changes do not sync to imported files.",
+            ) +
+            "</p>" +
+            btn(
+              "ics:" + saved.id,
+              t("เพิ่มลงปฏิทินมือถือ", "Add to calendar"),
+              "calendar-plus",
+              "gold",
+            ) +
+            btn("close", t("เสร็จ", "Done")),
+        );
+      }
     } catch (err) {
       fail(err);
     } finally {
@@ -803,6 +885,7 @@ async function restore(file) {
       done: !!x.done,
       star: !!x.star,
       remind: !!x.remind,
+      lead: kind === "event" && leads.includes(x.lead) ? x.lead : "",
     };
     if (kind === "internship" || x.days) {
       if (
@@ -847,12 +930,35 @@ async function action(value) {
   const [op, id] = value.split(":");
   const x = find(id);
   switch (op) {
+    case "quick":
+      return popup(
+        t("เพิ่มรายการ", "Quick add"),
+        '<div class="quick">' +
+          Object.entries(types())
+            .map(([kind, label]) =>
+              btn(
+                "new:" + kind,
+                label,
+                kind === "journal"
+                  ? "book-open"
+                  : kind === "goal"
+                    ? "target"
+                    : "calendar-plus",
+                "outline",
+              ),
+            )
+            .join("") +
+          "</div>",
+      );
+    case "ics":
+      return downloadAlarm(x);
     case "flip":
       return flip(today);
     case "menu":
       $("nav").classList.toggle("open");
       return;
     case "new":
+      modal.close();
       return editor({ date, kind: id });
     case "locate":
       return locate(t, render, notice);
@@ -977,7 +1083,7 @@ window.onhashchange = () => {
   date = today;
   view = 0;
   render();
-  window.scrollTo(0,0);
+  window.scrollTo(0, 0);
 };
 window.onresize = () => {
   if ($("canvas")) landscape($("canvas"));
@@ -996,6 +1102,18 @@ async function start(uid) {
   };
   render();
   refresh();
+  const alarms = () => checkAlarms(rows(), t, notice).catch(fail);
+  setInterval(() => {
+    if (!document.hidden && tickPrayer() && !modal.open) render();
+  }, 1000);
+  setInterval(alarms, 10000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      alarms();
+      refresh();
+    }
+  });
+  alarms();
   setInterval(() => {
     if (document.hidden) return;
     const autoTheme =

@@ -1,14 +1,64 @@
 import test from "node:test";
-test("New Year closure applies only to internship shifts once", () => {
-  const plan = {kind:"internship",start:"2026-12-28",date:"2027-01-04",days:sixDays};
-  const overlapping = ["2026-12-31","2027-01-01","2027-01-02"];
-  for (const off of [[],overlapping]) {
-    assert.deepEqual(progress(plan,"2026-12-30",off), {total:4,left:1});
-    for(const date of ["2026-12-31","2027-01-01","2027-01-02","2027-01-03"])
-      assert.equal(onDuty(plan,date,off),false);
-    assert.equal(onDuty(plan,"2027-01-04",off),true);
+import { noteFor } from "../src/messages.js";
+import { alarmAt, calendarFile, due } from "../src/alarms.js";
+import { prayerSchedule, nextPrayer } from "../src/prayer.js";
+test("366 unique daily messages in each language", () => {
+  const notes = Array.from({ length: 366 }, (_, i) =>
+    noteFor(shift("2028-01-01", i)),
+  );
+  for (const index of [0, 2])
+    assert.equal(new Set(notes.map((n) => n[index])).size, 366);
+});
+test("Five Bangkok prayers, next morning and location change", () => {
+  const date = "2026-12-31",
+    times = prayerSchedule(date);
+  assert.equal(times.length, 5);
+  assert.ok(
+    times.every(
+      ({ at }, i) =>
+        Number.isFinite(at) &&
+        day(new Date(at)) === date &&
+        (!i || at > times[i - 1].at),
+    ),
+  );
+  assert.equal(
+    nextPrayer(date, undefined, "Singapore", times[4].at).at,
+    prayerSchedule("2027-01-01")[0].at,
+  );
+  assert.notEqual(prayerSchedule(date, [7.89, 98.4])[0].at, times[0].at);
+});
+test("Timed alerts use Bangkok time and preserve calendar alarms", () => {
+  for (const lead of ["5", "30", "60", "1440"]) {
+    const x = {
+      date: "2027-01-01",
+      time: "00:04",
+      id: "test",
+      title: "ลอง,พรุ่งนี้",
+      lead,
+    };
+    const at = alarmAt(x);
+    assert.equal(at, Date.parse("2026-12-31T17:04Z") - Number(lead) * 60000);
+    assert.ok(
+      due(x, at) && !due(x, at - 1) && !due({ ...x, deleted: true }, at),
+    );
+    assert.ok(calendarFile(x).includes("TRIGGER:-PT" + lead + "M"));
   }
-  assert.equal(count("2026-12-30","2027-01-03",true,[],sixDays),3);
+});
+test("New Year closure applies only to internship shifts once", () => {
+  const plan = {
+    kind: "internship",
+    start: "2026-12-28",
+    date: "2027-01-04",
+    days: sixDays,
+  };
+  const overlapping = ["2026-12-31", "2027-01-01", "2027-01-02"];
+  for (const off of [[], overlapping]) {
+    assert.deepEqual(progress(plan, "2026-12-30", off), { total: 4, left: 1 });
+    for (const date of ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"])
+      assert.equal(onDuty(plan, date, off), false);
+    assert.equal(onDuty(plan, "2027-01-04", off), true);
+  }
+  assert.equal(count("2026-12-30", "2027-01-03", true, [], sixDays), 3);
 });
 import { createHash } from "node:crypto";
 import { airIndex } from "../src/weather.js";

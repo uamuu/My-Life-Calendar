@@ -87,7 +87,9 @@ try {
   await a.click("#edit .gold");
   const synced = async (page) => {
     await page.waitForSelector("dialog", { state: "hidden" });
-    await page.waitForSelector('#status:has-text("ซิงก์แล้ว")');
+    await page.waitForSelector('#status:has-text("ซิงก์แล้ว")', {
+      state: "attached",
+    });
   };
   await synced(a);
   assert.equal(data.size, 1);
@@ -128,6 +130,10 @@ try {
   await synced(a);
   assert.equal(await a.locator(".schedule progress").getAttribute("max"), "12");
   await a.setViewportSize({ width: 390, height: 844 });
+  await a.waitForSelector(".dock");
+  assert.equal(await a.locator(".prayer-grid b").count(), 5);
+  await a.waitForSelector("#prayer-clock");
+  await a.waitForSelector(".ring");
   await a.waitForTimeout(900);
   await a.screenshot({ path: "updated.png" });
   await a.click('[data-do="today"]');
@@ -143,6 +149,26 @@ try {
   await a.evaluate(() => (document.body.dataset.theme = "night"));
   await a.waitForTimeout(500);
   await a.screenshot({ path: "dark.png" });
+  await a.locator(".prayers").screenshot({ path: "prayer.png" });
+  await a.click(".dock .fab");
+  await a.click(".quick [data-do='new:event']");
+  await a.fill("[name=title]", "Appointment");
+  await a.fill("[name=time]", "15:00");
+  await a.selectOption("[name=lead]", "30");
+  await a.click("#edit .gold");
+  await a.waitForSelector('[data-do^="ics:"]');
+  const downloaded = a.waitForEvent("download");
+  await a.click('[data-do^="ics:"]');
+  assert.ok((await downloaded).suggestedFilename().endsWith(".ics"));
+  await a.click("dialog h2 button");
+  await synced(a);
+  assert.ok([...data.values()].some((x) => x.body.lead === "30"));
+  const savedEvent = [...data.values()].find((x) => x.body.lead === "30").body;
+  await a.clock.setFixedTime(new Date(savedEvent.date + "T14:30:00+07:00"));
+  await a.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await a.waitForSelector('body > output:has-text("Appointment")');
+  await a.click('.dock [href="#calendar"]');
+  await a.waitForSelector('.dock [href="#calendar"][aria-current]');
   assert.ok(
     await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
