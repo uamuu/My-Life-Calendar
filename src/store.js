@@ -26,7 +26,7 @@ const authStorage = {
 export const cloud =
   url && key
     ? createClient(url, key, {
-        auth: { storage: authStorage, detectSessionInUrl: false },
+        auth: { storage: authStorage, detectSessionInUrl: true },
       })
     : null;
 export const preview =
@@ -70,6 +70,7 @@ export async function sync() {
       await cloud
         .from("entries")
         .select("id,rev,body")
+        .eq("owner", owner)
         .order("id")
         .range(offset, offset + 199),
     );
@@ -95,6 +96,7 @@ export async function sync() {
       rev
         ? table
             .update({ rev: rev + 1, body })
+            .eq("owner", owner)
             .eq("id", id)
             .eq("rev", rev)
         : table.insert({ id, owner, rev: 1, body })

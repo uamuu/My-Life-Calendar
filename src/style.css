@@ -1180,3 +1180,13 @@ details select {
     flex-basis: 70px;
   }
 }
+#shares {
+  display: grid;
+  gap: 12px;
+}
+#shares, .shared-line {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#shares > *, #shares select {min-width:0; max-width:100%}
+.shared-line {padding:10px; border-left:3px solid var(--gold); background:var(--surface)}

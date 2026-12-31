@@ -102,6 +102,9 @@ const icon = (name) => (name ? ' <i data-lucide="' + name + '"></i> ' : "");
 const btn = (action, label = "", symbol = "", cls = "") =>
   `<button type="button" class="${cls}" data-do="${esc(action)}" aria-label="${esc(label || symbol || action)}">${icon(symbol)}${label}</button>`;
 const uuid = () => crypto.randomUUID();
+let account,
+  originalOwner = false,
+  shared = [];
 let today = day(),
   date = today,
   view = 0,
@@ -314,6 +317,8 @@ async function refresh() {
   try {
     await lock(async () => {
       items = await sync();
+      const result = await cloud.rpc("shared_events");
+      shared = Array.isArray(result.data) ? result.data : [];
     });
     status = "";
     if (!modal.open && !$("input:focus,select:focus,details[open],nav.open"))
@@ -379,7 +384,11 @@ function calendar(isMood = false) {
   let cells = "";
   for (let i = 0; i < size; i++) {
     const d = shift(start, i),
-      events = at(d),
+      events = at(d).concat(
+        shared
+          .filter((s) => s.event_date === d)
+          .map((s) => ({ title: "↗ " + s.title, color: "var(--gold)" })),
+      ),
       m = mood(d);
     cells += `<button data-do="day:${d}" class="cell ${d === today ? "today" : ""} ${d === date ? "selected" : ""} ${!mode && d.slice(0, 7) !== date.slice(0, 7) ? "dim" : ""}"><span>${Number(d.slice(-2))}</span>${
       isMood
@@ -411,7 +420,14 @@ ${
         .map((d) => (at(d).length ? listing(at(d)) : ""))
         .join("")
     : ""
-}</section>`;
+}${
+    isMood
+      ? ""
+      : shared
+          .filter((s) => s.event_date === date)
+          .map(sharedLine)
+          .join("")
+  }</section>`;
 }
 function content(p) {
   if (p === 8) {
@@ -422,7 +438,7 @@ function content(p) {
     );
     return (
       dailyCard(today, t) +
-      phoneButton(t) +
+      (originalOwner ? phoneButton(t) : "") +
       '<p class="hint">' +
       hint +
       "</p>" +
@@ -460,7 +476,11 @@ function content(p) {
     future = list.filter((x) => x.kind === "countdown" && x.date >= today);
   const daily = card(
     fmt(date, { weekday: "long", day: "numeric", month: "short" }),
-    listing(at(date)),
+    listing(at(date)) +
+      shared
+        .filter((s) => s.event_date === date)
+        .map(sharedLine)
+        .join(""),
     "new:event",
     "calendar-days",
   );
@@ -594,6 +614,7 @@ ${items
   )
   .join("")}
 ${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar-heart.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
+${cloud && [0, 1, 7].includes(p) ? btn("sharing", t("แชร์กิจกรรม", "Share events") + (shared.length ? " (" + shared.length + ")" : ""), "calendar-days", "outline") : ""}
 ${content(p)}</main>${bottomBar(p)}`;
   tickPrayer();
   if ($("#calculation"))
@@ -926,10 +947,103 @@ async function restore(file) {
   )
     await save(changes);
 }
+function sharedLine(s) {
+  return `<p class="shared-line"><small>${t("แชร์โดย", "From")} ${esc(s.sender)}</small><br>${esc(s.event_date)} ${esc(s.event_time)} · <b>${esc(s.title)}</b></p>`;
+}
+async function sharing() {
+  const events = rows().filter(
+    (x) => x.kind === "event" && x.rev && !x.dirty && !x.conflict,
+  );
+  popup(
+    t("แชร์กิจกรรม", "Share events"),
+    `<div id="shares">${t("กำลังโหลด", "Loading")}</div>`,
+  );
+  const container = $("#shares");
+  const [outgoing, incoming] = await Promise.all([
+    cloud
+      .from("event_shares")
+      .select("event_id,recipient")
+      .eq("owner", account),
+    cloud.rpc("shared_events"),
+  ]);
+  if (outgoing.error || incoming.error) {
+    container.textContent = t(
+      "โหลดไม่ได้ ตรวจสอบอินเทอร์เน็ตและการตั้งค่าระบบแชร์",
+      "Check connection and sharing configuration",
+    );
+    return;
+  }
+  shared = incoming.data;
+  const remove = t("ยกเลิกการแชร์", "Revoke");
+  container.innerHTML = `<label>${t("รหัสของฉัน · ส่งให้คนที่จะแชร์ให้คุณ", "My ID · send to the person sharing with you")}<input readonly value="${esc(account)}"></label>
+  <button type="button" id="copy-id" class="outline">${t("คัดลอกรหัส", "Copy ID")}</button>
+  <p>${t("ผู้รับดูได้เฉพาะชื่อ วันที่ เวลา และการแก้ไขในอนาคตของกิจกรรมนี้", "Recipients can only view the title, date, time and future changes to these fields.")}</p>
+  ${
+    events.length
+      ? `<form><label>${t("กิจกรรมที่ซิงก์แล้ว", "Synced event")}<select name="event">${events.map((x, i) => `<option value="${i}">${esc(x.date)} ${esc(x.time)} · ${esc(x.title)}</option>`).join("")}</select></label>
+  <label>${t("รหัสผู้รับ", "Recipient ID")}<input name="recipient" required maxlength="36" autocomplete="off"></label>
+  <button class="gold">${t("แชร์แบบอ่านอย่างเดียว", "Share read-only")}</button></form>`
+      : t(
+          "เพิ่มและซิงก์รายการประเภทกิจกรรมก่อนแชร์",
+          "Add and sync an event to share it.",
+        )
+  }
+  <h3>${t("ฉันแชร์ไว้", "Shared by me")}</h3>
+  ${outgoing.data.map((s, i) => `<p class="shared-line">${esc(find(s.event_id)?.title || s.event_id)}<br>${esc(s.recipient)} <button data-revoke="${i}">${remove}</button></p>`).join("") || "—"}
+  <h3>${t("แชร์กับฉัน", "Shared with me")}</h3>
+  ${shared.map((s, i) => sharedLine(s) + `<button data-leave="${i}">${t("เลิกรับ", "Remove")}</button>`).join("") || "—"}`;
+  const received = shared;
+  container.querySelector("#copy-id").onclick = () =>
+    navigator.clipboard
+      .writeText(account)
+      .then(() => notice(t("คัดลอกแล้ว", "Copied")))
+      .catch(fail);
+  async function change(query) {
+    const { error } = await query;
+    if (error)
+      return notice(
+        t(
+          "แชร์ไม่ได้ ตรวจรหัสผู้รับหรือรายการที่แชร์แล้ว",
+          "Check recipient ID and existing shares",
+        ),
+      );
+    if (modal.open && container.isConnected) await sharing();
+    render();
+  }
+  const form = container.querySelector("form");
+  if (form)
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      change(
+        cloud
+          .from("event_shares")
+          .insert({
+            owner: account,
+            event_id: events[form.elements.event.value].id,
+            recipient: form.elements.recipient.value.trim(),
+          }),
+      ).catch(fail);
+    };
+  container.onclick = (e) => {
+    const { revoke, leave } = e.target.dataset;
+    if (revoke === undefined && leave === undefined) return;
+    const s = revoke !== undefined ? outgoing.data[revoke] : received[leave];
+    change(
+      cloud
+        .from("event_shares")
+        .delete()
+        .eq("owner", s.sender || account)
+        .eq("recipient", s.recipient || account)
+        .eq("event_id", s.event_id),
+    ).catch(fail);
+  };
+}
 async function action(value) {
   const [op, id] = value.split(":");
   const x = find(id);
   switch (op) {
+    case "sharing":
+      return sharing();
     case "quick":
       return popup(
         t("เพิ่มรายการ", "Quick add"),
@@ -1091,6 +1205,16 @@ window.onresize = () => {
 window.ononline = refresh;
 window.onoffline = showStatus;
 async function start(uid) {
+  account = uid;
+  if (cloud)
+    cloud.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (session && session.user.id !== uid)) {
+        ready = false;
+        app.replaceChildren();
+        modal.close();
+        setTimeout(() => location.reload(), 0);
+      }
+    });
   items = await openStore(uid);
   ready = true;
   channel = new BroadcastChannel("life-" + uid);
@@ -1156,7 +1280,9 @@ async function init() {
     return start(session.user.id);
   async function authorize() {
     const { data, error } = await cloud.auth.getUser();
-    if (error || !data.user || !(await cloud.rpc("is_calendar_owner")).data)
+    if (error || !data.user) throw Error();
+    originalOwner = (await cloud.rpc("is_calendar_owner")).data === true;
+    if (!originalOwner && (await cloud.rpc("shared_events")).error)
       throw Error();
     sessionStorage.setItem(verified, data.user.id);
     await start(data.user.id);
@@ -1169,21 +1295,60 @@ async function init() {
   }
   app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></h2><form><input type="email" autocomplete="username" name="email" required placeholder="Email"><input type="password" autocomplete="current-password" name="password" required placeholder="Password"><label><input type="checkbox" id="remember" checked> จำฉันบนเครื่องส่วนตัว · Stay signed in</label><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
   icons();
-  $("form").onsubmit = async (e) => {
+  const register = document.createElement("button");
+  register.type = "button";
+  register.className = "outline";
+  const login = $("form");
+  login.append(register);
+  let signup = false;
+  function mode(create) {
+    signup = create;
+    login.querySelector("button").textContent = create
+      ? "สมัครสมาชิก · Sign up"
+      : "เข้าสู่ระบบ · Sign in";
+    register.textContent = create
+      ? "กลับไปเข้าสู่ระบบ · Sign in"
+      : "สร้างบัญชีใหม่ · Create account";
+    login.elements.password.autocomplete = create
+      ? "new-password"
+      : "current-password";
+    login.elements.password.minLength = create ? 8 : 1;
+    login.querySelector("small").textContent = create
+      ? "รหัสผ่านอย่างน้อย 8 ตัว · Minimum 8 characters"
+      : "";
+  }
+  mode(false);
+  register.onclick = () => mode(!signup);
+  login.onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
     f.querySelector("button").disabled = true;
     try {
       rememberDevice($("#remember").checked);
-      const { error } = await cloud.auth.signInWithPassword(
-        Object.fromEntries(new FormData(f)),
-      );
+      register.disabled = true;
+      const credentials = Object.fromEntries(new FormData(f));
+      const { data, error } = signup
+        ? await cloud.auth.signUp({
+            ...credentials,
+            options: { emailRedirectTo: location.origin + location.pathname },
+          })
+        : await cloud.auth.signInWithPassword(credentials);
       f.elements.password.value = "";
       if (error) throw error;
+      if (signup && !data.session) {
+        mode(false);
+        f.querySelector("small").textContent =
+          "ตรวจอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ · Check your email to confirm";
+        return;
+      }
       await authorize();
     } catch {
       await cloud.auth.signOut({ scope: "local" });
-      f.querySelector("small").textContent = "เข้าสู่ระบบไม่ได้ · Access denied";
+      f.querySelector("small").textContent = signup
+        ? "สมัครไม่ได้ ตรวจอีเมลและรหัสผ่าน · Sign up failed"
+        : "เข้าสู่ระบบไม่ได้ · Access denied";
+    } finally {
+      register.disabled = false;
       f.querySelector("button").disabled = false;
     }
   };

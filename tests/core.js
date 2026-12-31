@@ -164,10 +164,12 @@ update entries set rev=2 where rev=1;`);
     );
     await db.exec("reset role");
     await db.exec(
-      readFileSync("supabase/push.sql", "utf8").replaceAll(
-        "DIGEST_HASH",
-        createHash("sha256").update("sample").digest("hex"),
-      ),
+      readFileSync("supabase/push.sql", "utf8")
+        .replaceAll("OWNER_UUID", uid)
+        .replaceAll(
+          "DIGEST_HASH",
+          createHash("sha256").update("sample").digest("hex"),
+        ),
     );
     await db.exec("set role authenticated");
     await assert.rejects(
@@ -190,6 +192,61 @@ update entries set rev=2 where rev=1;`);
     assert.equal(
       (await db.query("select * from storage.objects")).rows.length,
       0,
+    );
+    await db.exec("reset role");
+    await db.exec(
+      readFileSync("supabase/members.sql", "utf8").replaceAll(
+        "OWNER_UUID",
+        uid,
+      ),
+    );
+    await db.exec(`set role authenticated; set app.uid='${uid}';
+      update entries set body='{"kind":"event","title":"Trip","date":"2027-01-01","time":"12:30","note":"secret","photo":"private"}';
+      insert into entries values('${uid}','prefs',1,'{"lang":"th"}');
+      insert into event_shares values('${uid}','event','${other}')`);
+    await assert.rejects(
+      db.exec(`insert into event_shares values('${uid}','prefs','${other}')`),
+      /row-level/,
+    );
+    await db.exec(`set app.uid='${other}';
+      insert into entries values('${other}','prefs',1,'{"lang":"en"}'),('${other}','event',1,'{}');
+      insert into storage.objects values('memories','${other}/photo')`);
+    assert.deepEqual((await db.query("select * from shared_events()")).rows, [
+      {
+        sender: uid,
+        event_id: "event",
+        title: "Trip",
+        event_date: "2027-01-01",
+        event_time: "12:30",
+      },
+    ]);
+    assert.equal(
+      (await db.query(`select * from entries where owner='${uid}'`)).rows
+        .length,
+      0,
+    );
+    assert.equal(
+      (await db.query("select * from storage.objects")).rows.length,
+      1,
+    );
+    await assert.rejects(
+      db.exec(`insert into storage.objects values('memories','${uid}/x')`),
+      /row-level/,
+    );
+    await db.exec(
+      `set app.uid='${uid}'; delete from event_shares; set app.uid='${other}'`,
+    );
+    assert.equal(
+      (await db.query("select * from shared_events()")).rows.length,
+      0,
+    );
+    await db.exec(`set app.uid='${uid}'; insert into event_shares values('${uid}','event','${other}');
+      update entries set body='{"kind":"journal"}' where id='event'`);
+    assert.equal((await db.query("select * from event_shares")).rows.length, 0);
+    await db.exec("set role anon");
+    await assert.rejects(
+      db.query("select * from shared_events()"),
+      /permission denied/,
     );
   } finally {
     await db.close();

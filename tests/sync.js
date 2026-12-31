@@ -18,6 +18,7 @@ const server = await preview({
 });
 let browser;
 const data = new Map();
+let recipients = [];
 async function device() {
   const page = await browser.newPage({ serviceWorkers: "block" });
   page.on("pageerror", console.error);
@@ -33,6 +34,14 @@ async function device() {
         status,
         headers: { "access-control-allow-origin": "*" },
       });
+    if (u.pathname.endsWith("/signup"))
+      return send({ id: "fake-new", email: "sample@example.invalid" });
+    if (u.pathname.endsWith("/shared_events")) return send([]);
+    if (u.pathname.endsWith("/event_shares")) {
+      if (method === "POST") recipients.push(r.postDataJSON());
+      if (method === "DELETE") recipients = [];
+      return send(recipients);
+    }
     if (u.pathname.endsWith("/token"))
       return send({
         access_token: "test",
@@ -61,6 +70,10 @@ async function device() {
   });
   await page.goto("http://127.0.0.1:4175/");
   await page.fill("[name=email]", "sample@example.invalid");
+  await page.fill("[name=password]", "test-only");
+  await page.click(".login .outline");
+  await page.click("form button.gold");
+  await page.waitForSelector("small:has-text('Check your email')");
   await page.fill("[name=password]", "test-only");
   await page.click("form button");
   await page.waitForSelector(".cell");
@@ -92,6 +105,16 @@ try {
     });
   };
   await synced(a);
+  await a.click('[data-do="sharing"]');
+  await a.fill(
+    "#shares [name=recipient]",
+    "11111111-1111-4111-8111-111111111111",
+  );
+  await a.click("#shares .gold");
+  await a.click("[data-revoke]");
+  await a.waitForSelector("[data-revoke]", { state: "detached" });
+  assert.equal(recipients.length, 0);
+  await a.click('dialog [data-do="close"]');
   assert.equal(data.size, 1);
   const b = await device();
   await b.click("header .alerts");
