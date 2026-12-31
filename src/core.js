@@ -24,6 +24,10 @@ export function shift(d, n, months = 0) {
 export const weekday = (d) => new Date(d).getUTCDay();
 export const weekdays = [1, 2, 3, 4, 5];
 export const sixDays = [...weekdays, 6];
+// One-off New Year closure. Never apply it to ordinary countdowns.
+export const internshipBreak = [
+  "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03",
+];
 export function count(start, end, work, holidays = [], days = weekdays) {
   if (end <= start) return 0;
   const n = (Date.parse(end) - Date.parse(start)) / 86400000;
@@ -42,10 +46,12 @@ export function onDuty(x, d, holidays) {
     d >= x.start &&
     d <= x.date &&
     x.days.includes(weekday(d)) &&
+    !internshipBreak.includes(d) &&
     !holidays.includes(d)
   );
 }
 export function progress(x, today, holidays) {
+  holidays = holidays.concat(internshipBreak);
   const before = shift(x.start, -1);
   const total = count(before, x.date, true, holidays, x.days);
   const left = count(

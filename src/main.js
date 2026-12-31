@@ -34,6 +34,7 @@ import { dailyCard, flip } from "./daily";
 import {
   weekdays,
   sixDays,
+  internshipBreak,
   onDuty,
   progress,
   reminders,
@@ -230,7 +231,7 @@ function internships(list) {
     plans
       .map((x) => {
         const { total, left } = progress(x, today, holidays(x.start, x.date));
-        return `<button class="entry schedule" data-do="edit:${x.id}"><span><b>${esc(x.title)}</b><small>${fmt(x.start)} – ${fmt(x.date)}</small><small>${x.days.map((d) => fmt(shift("2024-01-07", d), { weekday: "short" })).join(" · ")}</small><progress value="${total - left}" max="${total || 1}"></progress><small>${t("เหลือ " + left + " จาก " + total + " วัน · ไม่รวมวันนี้", left + " of " + total + " days left · excludes today")}</small></span>${icon("chevron-right")}</button>`;
+        return `<button class="entry schedule" data-do="edit:${x.id}"><span><b>${esc(x.title)}</b><small>${fmt(x.start)} – ${fmt(x.date)}</small><small>${x.days.map((d) => fmt(shift("2024-01-07", d), { weekday: "short" })).join(" · ")}</small>${x.start<=internshipBreak[3] && x.date>=internshipBreak[0]?`<small>${t("หยุดปีใหม่","New Year break")} · ${fmt(internshipBreak[0])} – ${fmt(internshipBreak[3])}</small>`:""}<progress value="${total - left}" max="${total || 1}"></progress><small>${t("เหลือ " + left + " จาก " + total + " วัน · ไม่รวมวันนี้", left + " of " + total + " days left · excludes today")}</small></span>${icon("chevron-right")}</button>`;
       })
       .join("") ||
       btn(
@@ -656,7 +657,7 @@ function editor(x) {
             internship ? shift(start, -1) : start,
             end,
             true,
-            holidays(start, end),
+            holidays(start, end).concat(internship ? internshipBreak : []),
             selected,
           ) + t(" วันทำงาน · หักวันหยุดแล้ว", " workdays · holidays excluded")
         : "";

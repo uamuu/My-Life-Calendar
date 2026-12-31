@@ -1,4 +1,15 @@
 import test from "node:test";
+test("New Year closure applies only to internship shifts once", () => {
+  const plan = {kind:"internship",start:"2026-12-28",date:"2027-01-04",days:sixDays};
+  const overlapping = ["2026-12-31","2027-01-01","2027-01-02"];
+  for (const off of [[],overlapping]) {
+    assert.deepEqual(progress(plan,"2026-12-30",off), {total:4,left:1});
+    for(const date of ["2026-12-31","2027-01-01","2027-01-02","2027-01-03"])
+      assert.equal(onDuty(plan,date,off),false);
+    assert.equal(onDuty(plan,"2027-01-04",off),true);
+  }
+  assert.equal(count("2026-12-30","2027-01-03",true,[],sixDays),3);
+});
 import { createHash } from "node:crypto";
 import { airIndex } from "../src/weather.js";
 import { holidaysForYear } from "../src/dates.js";
