@@ -103,7 +103,7 @@ const btn = (action, label = "", symbol = "", cls = "") =>
   `<button type="button" class="${cls}" data-do="${esc(action)}" aria-label="${esc(label || symbol || action)}">${icon(symbol)}${label}</button>`;
 const uuid = () => crypto.randomUUID();
 let account,
-  originalOwner = false,
+  originalOwner = preview,
   shared = [];
 let today = day(),
   date = today,
@@ -165,7 +165,7 @@ const titles = () =>
     ],
   );
 const types = () => ({
-  internship: t("ฝึกงาน", "Internship"),
+  ...(originalOwner ? { internship: t("ฝึกงาน", "Internship") } : {}),
   event: t("กิจกรรม", "Event"),
   holiday: t("วันหยุด", "Holiday"),
   goal: t("เป้าหมาย", "Goal"),
@@ -238,6 +238,42 @@ function at(d) {
 function ring(total, left) {
   const pct = total ? Math.round(((total - left) * 100) / total) : 0;
   return `<span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41"/><circle cx="50" cy="50" r="41" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></span>`;
+}
+const defaultHeading = () => t("เป้าหมายประจำเดือน", "Monthly goals");
+function monthlyGoals(list) {
+  const month = date.slice(0, 7);
+  const plans = list.filter(
+    (x) => x.kind === "goal" && x.date.startsWith(month),
+  );
+  const finished = plans.filter((x) => x.done).length;
+  const controls = `<div class="goal-month">
+    ${btn("goal-prev", t("ก่อนหน้า", "Previous"), "chevron-left")}
+    <b>${fmt(date, { month: "long", year: "numeric" })}</b>
+    ${btn("goal-next", t("ถัดไป", "Next"), "chevron-right")}
+    </div><div class="goal-month"><small>${t("สำเร็จ", "Completed")} ${finished} / ${plans.length}</small>
+    ${btn("goal-heading", t("เปลี่ยนชื่อหัวข้อ", "Rename heading"), "", "outline")}</div>`;
+  const content = plans
+    .map((x) => {
+      const target = x.target || 100,
+        amount = x.done ? target : x.amount || 0;
+      return `<div class="goal-row"><button class="entry schedule" data-do="edit:${x.id}">
+    ${ring(target, target - amount)}<span><b>${esc(x.title)}</b><small>${amount} / ${target} ${esc(x.unit)} · ${x.start ? fmt(x.start) + " – " : ""}${fmt(x.date)}</small></span></button>
+    <button class="outline" role="checkbox" aria-checked="${!!x.done}" aria-label="${esc(x.title)}" data-do="goal-done:${x.id}">${x.done ? "✓" : "○"}</button></div>`;
+    })
+    .join("");
+  return card(
+    esc(prefs.goalHeading || defaultHeading()),
+    controls +
+      (content ||
+        btn(
+          "new:goal",
+          t("เพิ่มเป้าหมายเดือนนี้", "Add a goal this month"),
+          "plus",
+          "outline",
+        )),
+    "new:goal",
+    "target",
+  );
 }
 function internships(list) {
   const plans = list.filter((x) => x.kind === "internship");
@@ -505,7 +541,7 @@ function content(p) {
   if (p <= 3) {
     if (p === 2)
       return (
-        internships(list) +
+        (originalOwner ? internships(list) : monthlyGoals(list)) +
         card(
           titles()[2],
           listing(
@@ -521,13 +557,16 @@ function content(p) {
           "new:holiday",
         )
       );
+    const plans = originalOwner
+      ? internships(list.filter((x) => x.date >= today)) + goals
+      : monthlyGoals(list);
     const stats = moods()
       .map(
         (m, i) =>
           `<p>${face(i)} ${m} · ${list.filter((x) => x.kind === "mood" && x.index === i && x.date.startsWith(date.slice(0, 7))).length}</p>`,
       )
       .join("");
-    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? internships(list.filter((x) => x.date >= today)) + goals : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + (p === 0 ? prayerPanel(date, t, fmt) : "") + feeling + (p === 0 ? coming : "")}</aside></div>`;
+    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? plans : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + (p === 0 ? prayerPanel(date, t, fmt) : "") + feeling + (p === 0 ? coming : "")}</aside></div>`;
   }
   if (p === 4)
     return card(
@@ -554,7 +593,7 @@ function content(p) {
   return (
     card(
       titles()[p],
-      `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme || "auto") : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>" + ["thai", "islam", "excludeThai"].map((k, i) => select(k, t(["วันสำคัญไทย", "วันสำคัญอิสลาม (ประมาณการ)", "หักวันหยุดไทยจากวันทำงานและฝึกงาน"][i], ["Thai dates", "Islamic dates (estimated)", "Exclude Thai holidays from working days"][i]), i === 2 ? ["no", "yes"] : ["on", "off"], i === 2 ? t(["ไม่หัก", "หัก"], ["No", "Yes"]) : t(["แสดง", "ซ่อน"], ["Show", "Hide"]), prefs[k])).join("") + "<small>" + t("อิงวันสำคัญและวันหยุดธนาคาร 2569–70 ปีอื่นแสดงวันคงที่ • วันอิสลามใช้ปฏิทินอุมมุลกุรอ โปรดยึดประกาศจุฬาราชมนตรี", "Thai dates and bank holidays 2026–27, fixed dates otherwise. Umm al-Qura estimates, check local announcements.") + "</small>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
+      `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme || "auto") : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>" + ["thai", "islam", "excludeThai"].map((k, i) => select(k, t(["วันสำคัญไทย", "วันสำคัญอิสลาม (ประมาณการ)", originalOwner ? "หักวันหยุดไทยจากวันทำงานและฝึกงาน" : "หักวันหยุดไทยจากวันทำงาน"][i], ["Thai dates", "Islamic dates (estimated)", "Exclude Thai holidays from working days"][i]), i === 2 ? ["no", "yes"] : ["on", "off"], i === 2 ? t(["ไม่หัก", "หัก"], ["No", "Yes"]) : t(["แสดง", "ซ่อน"], ["Show", "Hide"]), prefs[k])).join("") + "<small>" + t("อิงวันสำคัญและวันหยุดธนาคาร 2569–70 ปีอื่นแสดงวันคงที่ • วันอิสลามใช้ปฏิทินอุมมุลกุรอ โปรดยึดประกาศจุฬาราชมนตรี", "Thai dates and bank holidays 2026–27, fixed dates otherwise. Umm al-Qura estimates, check local announcements.") + "</small>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
       null,
       symbols[p],
     ) +
@@ -676,6 +715,14 @@ function popup(title, html) {
   modal.showModal();
   icons();
 }
+function goalFields(x) {
+  return `<div class="pair">
+    <label>${t("วันเริ่มต้น", "Start date")}<input type="date" required name="start" min="1000-01-01" value="${esc(x.start || x.date.slice(0, 8) + "01")}"></label>
+    <label>${t("หน่วย เช่น บาท เล่ม วัน", "Unit, e.g. books")}<input name="unit" maxlength="24" value="${esc(x.unit ?? "%")}"></label>
+    <label>${t("จำนวนเป้าหมาย", "Target")}<input type="number" required name="targetAmount" min="1" max="9007199254740991" value="${esc(x.target || 100)}"></label>
+    <label>${t("ทำได้แล้ว", "Progress")}<input type="number" required name="amount" min="0" value="${esc(x.amount || 0)}"></label>
+  </div><small>${t("แสดงในเดือนที่สิ้นสุดเป้าหมาย", "Listed in the month of the end date")}</small>`;
+}
 function editor(x) {
   modal.original = x;
   const base = items;
@@ -753,8 +800,30 @@ ${Number.isFinite(alarmAt(x)) ? btn("ics:" + x.id, t("เพิ่มนัด�
               t("เฉพาะวันทำงาน (ไม่รวมวันนี้)", "Workdays only (excluding today)"),
             ) + fields
           : f.kind.value === "goal"
-            ? check("done", t("สำเร็จแล้ว", "Completed"))
+            ? (originalOwner ? "" : goalFields(x)) +
+              check("done", t("สำเร็จแล้ว", "Completed"))
             : "";
+    if (f.elements.targetAmount) {
+      $("#date-label").textContent = t("วันสิ้นสุด", "End date");
+      const { amount, targetAmount, done, start } = f.elements;
+      const validate = () => {
+        start.max = f.elements.date.value;
+        amount.max = targetAmount.value;
+      };
+      validate();
+      f.elements.date.oninput = validate;
+      amount.oninput = targetAmount.oninput = () => {
+        validate();
+        done.checked = Number(amount.value) === Number(targetAmount.value);
+      };
+      done.onchange = () => {
+        if (
+          !done.checked &&
+          Number(amount.value) === Number(targetAmount.value)
+        )
+          amount.value = 0;
+      };
+    } else f.elements.date.oninput = null;
     workFields();
   };
   f.oninput = (e) => {
@@ -781,6 +850,11 @@ ${Number.isFinite(alarmAt(x)) ? btn("ics:" + x.id, t("เพิ่มนัด�
     submit.disabled = true;
     try {
       const data = Object.fromEntries(new FormData(f));
+      if (data.targetAmount) {
+        data.target = Number(data.targetAmount);
+        data.amount = Number(data.amount);
+        delete data.targetAmount;
+      }
       if (data.lead) data.remind = "on";
       if (data.kind === "internship" || data.work) {
         data.days = [...f.querySelectorAll("#work-fields input:checked")].map(
@@ -866,6 +940,7 @@ async function restore(file) {
     if (x.id === "prefs") {
       changes.push({
         id: "prefs",
+        goalHeading: String(x.goalHeading || "").slice(0, 60),
         thai: x.thai === "off" ? "off" : "on",
         islam: x.islam === "off" ? "off" : "on",
         excludeThai: x.excludeThai === "yes" ? "yes" : "no",
@@ -908,6 +983,25 @@ async function restore(file) {
       remind: !!x.remind,
       lead: kind === "event" && leads.includes(x.lead) ? x.lead : "",
     };
+    if (kind === "goal" && x.target !== undefined) {
+      if (
+        !Number.isSafeInteger(x.target) ||
+        x.target < 1 ||
+        !Number.isSafeInteger(x.amount) ||
+        x.amount < 0 ||
+        x.amount > x.target ||
+        !/^\d{4}-\d\d-\d\d$/.test(x.start) ||
+        shift(x.start, 0) !== x.start ||
+        x.start > date
+      )
+        throw Error();
+      Object.assign(data, {
+        target: x.target,
+        amount: x.amount,
+        unit: String(x.unit || "").slice(0, 24),
+        start: x.start,
+      });
+    }
     if (kind === "internship" || x.days) {
       if (
         !Array.isArray(x.days) ||
@@ -1015,13 +1109,11 @@ async function sharing() {
     form.onsubmit = (e) => {
       e.preventDefault();
       change(
-        cloud
-          .from("event_shares")
-          .insert({
-            owner: account,
-            event_id: events[form.elements.event.value].id,
-            recipient: form.elements.recipient.value.trim(),
-          }),
+        cloud.from("event_shares").insert({
+          owner: account,
+          event_id: events[form.elements.event.value].id,
+          recipient: form.elements.recipient.value.trim(),
+        }),
       ).catch(fail);
     };
   container.onclick = (e) => {
@@ -1042,6 +1134,44 @@ async function action(value) {
   const [op, id] = value.split(":");
   const x = find(id);
   switch (op) {
+    case "goal-prev":
+    case "goal-next":
+      date = shift(date, 0, op === "goal-prev" ? -1 : 1);
+      break;
+    case "goal-heading": {
+      const base = items,
+        current = prefs;
+      popup(
+        t("ชื่อหัวข้อทุกเดือน", "Heading for all months"),
+        `<form id="heading"><input maxlength="60" name="heading" placeholder="${defaultHeading()}" value="${esc(current.goalHeading)}"><small>${t("เว้นว่างเพื่อใช้ชื่อเดิม", "Leave blank for the default")}</small><button class="gold">${t("บันทึก", "Save")}</button></form>`,
+      );
+      $("#heading").onsubmit = (e) => {
+        e.preventDefault();
+        save(
+          [
+            {
+              ...current,
+              id: "prefs",
+              goalHeading: e.target.elements.heading.value.trim(),
+            },
+          ],
+          base,
+        ).catch(fail);
+      };
+      return;
+    }
+    case "goal-done":
+      if (x?.kind === "goal")
+        await save([
+          {
+            ...x,
+            done: !x.done,
+            ...(x.done && x.amount === x.target && x.target
+              ? { amount: 0 }
+              : {}),
+          },
+        ]);
+      return;
     case "sharing":
       return sharing();
     case "quick":
@@ -1073,6 +1203,10 @@ async function action(value) {
       return;
     case "new":
       modal.close();
+      if (id === "goal" && !originalOwner) {
+        const first = date.slice(0, 8) + "01";
+        return editor({ kind: id, start: first, date: shift(first, -1, 1) });
+      }
       return editor({ date, kind: id });
     case "locate":
       return locate(t, render, notice);
@@ -1088,7 +1222,9 @@ async function action(value) {
             "</p><p>" +
             (special.group === "thai"
               ? t(
-                  "วันสำคัญไทย • ตรวจสอบวันหยุดกับสถานที่ฝึกงาน",
+                  originalOwner
+                    ? "วันสำคัญไทย • ตรวจสอบวันหยุดกับสถานที่ฝึกงาน"
+                    : "วันสำคัญไทย",
                   "Check your workplace holiday schedule",
                 )
               : t(
@@ -1276,12 +1412,21 @@ async function init() {
     session &&
     sessionStorage.getItem(verified) === session.user.id &&
     session.expires_at > Date.now() / 1000
-  )
+  ) {
+    originalOwner =
+      sessionStorage.getItem(verified + "-owner") === session.user.id;
     return start(session.user.id);
+  }
   async function authorize() {
     const { data, error } = await cloud.auth.getUser();
     if (error || !data.user) throw Error();
-    originalOwner = (await cloud.rpc("is_calendar_owner")).data === true;
+    const role = await cloud.rpc("is_calendar_owner");
+    if (role.error || typeof role.data !== "boolean") throw Error();
+    originalOwner = role.data;
+    sessionStorage.setItem(
+      verified + "-owner",
+      originalOwner ? data.user.id : "",
+    );
     if (!originalOwner && (await cloud.rpc("shared_events")).error)
       throw Error();
     sessionStorage.setItem(verified, data.user.id);

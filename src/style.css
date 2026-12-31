@@ -1184,6 +1184,17 @@ details select {
   display: grid;
   gap: 12px;
 }
+.goal-month,.goal-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:10px;
+}
+.goal-row .entry {flex:1;min-width:0}
+.goal-row [aria-checked="true"] {background:var(--gold);color:#222}
+.goal-row b,section:has(.goal-month) h3 {overflow-wrap:anywhere}
+.goal-month button {font-size:13px;padding:6px 9px}
 #shares, .shared-line {
   overflow-wrap: anywhere;
   min-width: 0;

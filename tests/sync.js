@@ -19,7 +19,8 @@ const server = await preview({
 let browser;
 const data = new Map();
 let recipients = [];
-async function device() {
+async function device(owner = true, records = data) {
+  const data = records;
   const page = await browser.newPage({ serviceWorkers: "block" });
   page.on("pageerror", console.error);
   page.setDefaultTimeout(7000);
@@ -27,7 +28,10 @@ async function device() {
     const r = route.request(),
       u = new URL(r.url()),
       method = r.method();
-    const user = { id: "fake-owner", role: "authenticated" };
+    const user = {
+      id: owner ? "fake-owner" : "fake-member",
+      role: "authenticated",
+    };
     const send = (json, status = 200) =>
       route.fulfill({
         json,
@@ -50,7 +54,7 @@ async function device() {
         user,
       });
     if (u.pathname.endsWith("/user")) return send(user);
-    if (u.pathname.endsWith("/is_calendar_owner")) return send(true);
+    if (u.pathname.endsWith("/is_calendar_owner")) return send(owner);
     if (u.pathname.endsWith("/entries")) {
       if (method === "GET") return send([...data.values()]);
       const values = r.postDataJSON();
@@ -82,6 +86,35 @@ async function device() {
 try {
   browser = await chromium.launch({ channel: "chrome" });
   const a = await device();
+  await a.waitForSelector('[data-do="new:internship"]');
+  const member = await device(false, new Map());
+  assert.equal(await member.locator('[data-do="new:internship"]').count(), 0);
+  await member.click('[data-do="goal-heading"]');
+  await member.fill("[name=heading]", "Reading plan");
+  await member.click("#heading .gold");
+  await member.waitForSelector('h3:has-text("Reading plan")');
+  await member.locator('[data-do="new:goal"]').first().click();
+  assert.equal(await member.locator("option[value=internship]").count(), 0);
+  await member.fill("[name=title]", "Read");
+  await member.fill("[name=unit]", "books");
+  await member.fill("[name=targetAmount]", "4");
+  await member.fill("[name=amount]", "1");
+  await member.click("#edit .gold");
+  await member.waitForSelector('.goal-row:has-text("25%")');
+  await member.click(".goal-row [role=checkbox]");
+  await member.waitForSelector('.goal-row:has-text("100%")');
+  await member.click('[data-do="goal-prev"]');
+  assert.equal(await member.locator(".goal-row").count(), 0);
+  await member.click('[data-do="goal-next"]');
+  await member.click(".goal-row [role=checkbox]");
+  await member.waitForSelector('.goal-row:has-text("25%")');
+  await member.waitForSelector('#status:has-text("ซิงก์แล้ว")', {
+    state: "attached",
+  });
+  await member.reload();
+  await member.waitForSelector('h3:has-text("Reading plan")');
+  await member.waitForSelector('.goal-row:has-text("25%")');
+  await member.close();
   await a.evaluate(() => sessionStorage.clear());
   await a.reload();
   await a.waitForSelector(".cell");
