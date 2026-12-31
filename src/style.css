@@ -623,11 +623,11 @@ pre {
   margin: 0 0 20px;
 }
 .wordmark {
-  width: 155px;
+  width: 82px;
   display: block;
 }
 .login .wordmark {
-  width: 205px;
+  width: 104px;
   margin: 0 auto 15px;
 }
 nav a.active,
@@ -814,7 +814,7 @@ sup {
 @media (max-width: 1150px) {
   article .mobile-logo {
     display: block;
-    width: 105px;
+    width: 55px;
   }
   article div small {
     display: none;

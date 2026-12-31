@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="153 153 948 948" role="img" aria-label="Calendar with U">
+  <defs>
+    <filter id="crayon" filterUnits="userSpaceOnUse" x="150" y="150" width="950" height="950" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".24" numOctaves="3" seed="21" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="32" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <path id="u" d="M307 327 C300 402 308 565 306 675 C300 865 470 978 626 985 C783 981 948 865 944 675 C947 546 940 403 944 327" stroke="#197bff" fill="none" stroke-linecap="round"/>
+  </defs>
+  <g filter="url(#crayon)">
+    <use href="#u" stroke-width="165" opacity=".36"/>
+    <use href="#u" stroke-width="152"/>
+    <g fill="#197bff">
+      <circle cx="485" cy="534" r="43"/><circle cx="627" cy="534" r="43"/><circle cx="767" cy="534" r="43"/>
+      <circle cx="483" cy="686" r="43"/><circle cx="769" cy="686" r="43"/>
+    </g>
+    <g fill="#ffb600">
+      <path d="M470 284V295 A47 47 0 0 0 564 295V284H688V295 A47 47 0 0 0 782 295V284 A64 64 0 0 1 782 412H470 A64 64 0 0 1 470 284Z"/>
+      <rect x="483" y="185" width="68" height="141" rx="34"/>
+      <rect x="701" y="185" width="68" height="141" rx="34"/>
+      <path d="M627 744 C605 730 566 699 566 671 C566 637 606 626 627 657 C648 625 687 638 687 671 C687 699 648 731 627 744Z"/>
+    </g>
+  </g>
+</svg>

@@ -562,7 +562,7 @@ function render() {
   document.documentElement.lang = prefs.lang || "th";
   const alerts = upcoming();
   const badge = alerts.length ? "<sup>" + alerts.length + "</sup>" : "";
-  app.innerHTML = `<nav><div class="brand"><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></div>${[0, 1, 2, 3, 4, 5, 8, 6, 7].map((i) => `<a class="${p === i ? "active" : ""}" href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2><a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory", null, null, "countdown"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
+  app.innerHTML = `<nav><div class="brand"><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></div>${[0, 1, 2, 3, 4, 5, 8, 6, 7].map((i) => `<a class="${p === i ? "active" : ""}" href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2><a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory", null, null, "countdown"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
 ${items
   .filter((x) => x.conflict)
   .map((x) =>
@@ -574,7 +574,7 @@ ${items
     ),
   )
   .join("")}
-${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
+${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar-heart.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
 ${content(p)}</main>`;
   showStatus();
   icons();
@@ -1049,7 +1049,7 @@ async function init() {
       return;
     } catch {}
   }
-  app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar.svg" alt="Calendar with U"></h2><form><input type="email" autocomplete="username" name="email" required placeholder="Email"><input type="password" autocomplete="current-password" name="password" required placeholder="Password"><label><input type="checkbox" id="remember" checked> จำฉันบนเครื่องส่วนตัว · Stay signed in</label><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
+  app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></h2><form><input type="email" autocomplete="username" name="email" required placeholder="Email"><input type="password" autocomplete="current-password" name="password" required placeholder="Password"><label><input type="checkbox" id="remember" checked> จำฉันบนเครื่องส่วนตัว · Stay signed in</label><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
   icons();
   $("form").onsubmit = async (e) => {
     e.preventDefault();

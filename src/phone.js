@@ -70,7 +70,7 @@ export async function togglePhone(cloud, t, notice) {
       localStorage.setItem(flag, "yes");
       await sw.showNotification("Calendar with U", {
         body: t("เปิดรับการแจ้งเตือนแล้ว", "Notifications enabled"),
-        icon: "./192.png",
+        icon: "./heart-192.png",
         tag: "calendar-test",
       });
     }

@@ -41,7 +41,7 @@ try {
   await page.click('[href="#journal"]');
   await click("new:journal");
   await page.fill("[name=title]", "Test diary");
-  await page.setInputFiles("#photo input[type=file]", "public/192.png");
+  await page.setInputFiles("#photo input[type=file]", "public/heart-192.png");
   await page.click("#edit .gold");
   await page.click(".entry");
   await page.waitForSelector("dialog img:not([hidden])");
