@@ -143,6 +143,25 @@ try {
   await member.reload();
   await member.waitForSelector('h3:has-text("Reading plan")');
   await member.waitForSelector('.goal-row:has-text("25%")');
+  await member.click('[data-do="profile"]');
+  await member.fill("[name=displayName]", "Mali");
+  await member.setInputFiles(
+    "#profile input[type=file]",
+    "public/heart-192.png",
+  );
+  await member.waitForSelector("#portrait img");
+  await member.click("#profile .gold");
+  await member.waitForSelector('.profile:has-text("Mali") img');
+  await member.waitForSelector('#status:has-text("ซิงก์แล้ว")', {
+    state: "attached",
+  });
+  await member.reload();
+  await member.waitForSelector('.profile:has-text("Mali") img');
+  await member.click('[data-do="profile"]');
+  await member.click("#remove-avatar");
+  await member.click("#profile .gold");
+  await member.waitForSelector(".profile span.avatar");
+  assert.equal(await a.locator('.profile:has-text("Mali")').count(), 0);
   await member.close();
   await a.evaluate(() => sessionStorage.clear());
   await a.reload();

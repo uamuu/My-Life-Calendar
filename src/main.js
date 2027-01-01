@@ -627,6 +627,119 @@ function bottomBar(p) {
     `<a href="#${pages[i]}" ${p === i ? 'aria-current="page"' : ""}>${icon(symbols[i])}${titles()[i]}</a>`;
   return `<div class="dock" role="navigation" aria-label="${t("ทางลัด", "Shortcuts")}">${link(0)}${link(1)}${btn("quick", "", "plus", "fab")}${link(4)}<button class="mobile" data-do="menu">${icon("menu")}${t("เพิ่มเติม", "More")}</button></div>`;
 }
+const validAvatar = (value) =>
+  typeof value === "string" &&
+  value.length <= 150000 &&
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value);
+function avatar(value, name) {
+  return validAvatar(value)
+    ? `<img class="avatar" alt="" src="${value}">`
+    : `<span class="avatar">${esc(Array.from(name || "U")[0])}</span>`;
+}
+function profileButton() {
+  return `<button class="profile" data-do="profile">${avatar(prefs.avatar, prefs.displayName)}<b>${esc(prefs.displayName || t("โปรไฟล์ของฉัน", "My profile"))}</b><small>${t("แก้ไขโปรไฟล์", "Edit profile")}</small></button>`;
+}
+function editProfile() {
+  const base = items,
+    current = prefs;
+  let photo = current.avatar || "";
+  popup(
+    t("แก้ไขโปรไฟล์", "Edit profile"),
+    `<form id="profile">
+    <div id="portrait"></div>
+    <label>${t("ชื่อที่แสดง", "Display name")}<input name="displayName" maxlength="50" autocomplete="nickname" value="${esc(current.displayName)}"></label>
+    <label>${t("เลือกรูปโปรไฟล์", "Choose photo")} · JPG, PNG, WebP ≤ 5 MB<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+    <button type="button" class="outline" id="remove-avatar">${t("นำรูปออก", "Remove photo")}</button>
+    <small>${t("ชื่อและรูปนี้เห็นเฉพาะคุณในบัญชีนี้", "Only you can see this profile.")}</small>
+    <button class="gold">${t("บันทึก", "Save")}</button></form>`,
+  );
+  const form = $("#profile"),
+    input = form.querySelector("[type=file]"),
+    submit = form.querySelector(".gold"),
+    remove = $("#remove-avatar");
+  function previewPhoto() {
+    form.querySelector("#portrait").innerHTML = avatar(
+      photo,
+      form.elements.displayName.value.trim(),
+    );
+    remove.hidden = !photo;
+  }
+  previewPhoto();
+  form.elements.displayName.oninput = previewPhoto;
+  remove.onclick = () => {
+    photo = "";
+    input.value = "";
+    previewPhoto();
+  };
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.disabled = remove.disabled = submit.disabled = true;
+    let bitmap;
+    try {
+      if (
+        file.size > 5242880 ||
+        !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+      )
+        throw Error();
+      bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas"),
+        size = Math.min(bitmap.width, bitmap.height);
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.drawImage(
+        bitmap,
+        (bitmap.width - size) / 2,
+        (bitmap.height - size) / 2,
+        size,
+        size,
+        0,
+        0,
+        256,
+        256,
+      );
+      const result = canvas.toDataURL("image/jpeg", 0.86);
+      if (!validAvatar(result)) throw Error();
+      photo = result;
+      previewPhoto();
+    } catch {
+      input.value = "";
+      if (form.isConnected)
+        notice(
+          t(
+            "เลือกรูป JPG, PNG หรือ WebP ไม่เกิน 5 MB",
+            "Choose JPG, PNG or WebP up to 5 MB",
+          ),
+        );
+    } finally {
+      bitmap?.close();
+      input.disabled = remove.disabled = submit.disabled = false;
+    }
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      await save(
+        [
+          {
+            ...current,
+            id: "prefs",
+            displayName: form.elements.displayName.value.trim(),
+            avatar: photo,
+          },
+        ],
+        base,
+      );
+    } catch (err) {
+      fail(err);
+      submit.disabled = false;
+    }
+  };
+}
 function render() {
   if (!ready) return;
   prefs = find("prefs") || {};
@@ -654,6 +767,7 @@ ${items
   )
   .join("")}
 ${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar-heart.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
+${[0, 7].includes(p) ? profileButton() : ""}
 ${cloud && [0, 1, 7].includes(p) ? btn("sharing", t("แชร์กิจกรรม", "Share events") + (shared.length ? " (" + shared.length + ")" : ""), "calendar-days", "outline") : ""}
 ${content(p)}</main>${bottomBar(p)}`;
   tickPrayer();
@@ -942,6 +1056,10 @@ async function restore(file) {
       changes.push({
         id: "prefs",
         goalHeading: String(x.goalHeading || "").slice(0, 60),
+        displayName: String(x.displayName || "")
+          .trim()
+          .slice(0, 50),
+        avatar: validAvatar(x.avatar) ? x.avatar : "",
         thai: x.thai === "off" ? "off" : "on",
         islam: x.islam === "off" ? "off" : "on",
         excludeThai: x.excludeThai === "yes" ? "yes" : "no",
@@ -1173,6 +1291,8 @@ async function action(value) {
           },
         ]);
       return;
+    case "profile":
+      return editProfile();
     case "sharing":
       return sharing();
     case "quick":
