@@ -34,6 +34,7 @@ import {
   Trash2,
   Check,
   LogOut,
+  Share2,
   CalendarPlus,
   Search,
   Palette,
@@ -89,6 +90,7 @@ const icons = () =>
       Trash2,
       Check,
       LogOut,
+      Share2,
       CalendarPlus,
       Search,
       Palette,
@@ -567,7 +569,12 @@ function content(p) {
           `<p>${face(i)} ${m} · ${list.filter((x) => x.kind === "mood" && x.index === i && x.date.startsWith(date.slice(0, 7))).length}</p>`,
       )
       .join("");
-    return `<div class="layout"><div>${calendar(p === 3)}${p === 0 ? plans : ""}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : (p === 0 ? dailyCard(today, t) : "") + daily + (p === 0 ? prayerPanel(date, t, fmt) : "") + feeling + (p === 0 ? coming : "")}</aside></div>`;
+    if (p === 0)
+      return `<div class="overview">
+      <div class="planner">${calendar()}<div class="plans">${plans}${coming}</div></div>
+      <aside class="agenda"><div class="day-list">${daily}${feeling}</div>${prayerPanel(date, t, fmt)}${dailyCard(today, t)}</aside>
+    </div>`;
+    return `<div class="layout"><div>${calendar(p === 3)}</div><aside>${p === 3 ? card(fmt(date), feelings(date)) + card(t("ภาพรวมเดือนนี้", "Monthly summary"), stats) : daily + feeling}</aside></div>`;
   }
   if (p === 4)
     return card(
@@ -593,18 +600,19 @@ function content(p) {
     );
   return (
     card(
-      titles()[p],
+      p === 7 ? t("ภาษาและปฏิทิน", "Language and calendar") : titles()[p],
       `<form id="prefs">${p === 6 ? select("theme", t("ธีม", "Theme"), ["night", "morning", "day", "sunset", "auto"], t(["กลางคืน", "เช้า", "กลางวัน", "พระอาทิตย์ตก", "ตามเวลา"], ["Night", "Morning", "Day", "Sunset", "Automatic"]), prefs.theme || "auto") : select("lang", "ภาษา / Language", ["th", "en"], ["ไทย", "English"], prefs.lang) + select("era", t("ปี", "Year"), ["be", "ce"], ["พ.ศ. / BE", "ค.ศ. / CE"], prefs.era) + "<p>Asia/Bangkok · UTC+7</p>" + ["thai", "islam", "excludeThai"].map((k, i) => select(k, t(["วันสำคัญไทย", "วันสำคัญอิสลาม (ประมาณการ)", originalOwner ? "หักวันหยุดไทยจากวันทำงานและฝึกงาน" : "หักวันหยุดไทยจากวันทำงาน"][i], ["Thai dates", "Islamic dates (estimated)", "Exclude Thai holidays from working days"][i]), i === 2 ? ["no", "yes"] : ["on", "off"], i === 2 ? t(["ไม่หัก", "หัก"], ["No", "Yes"]) : t(["แสดง", "ซ่อน"], ["Show", "Hide"]), prefs[k])).join("") + "<small>" + t("อิงวันสำคัญและวันหยุดธนาคาร 2569–70 ปีอื่นแสดงวันคงที่ • วันอิสลามใช้ปฏิทินอุมมุลกุรอ โปรดยึดประกาศจุฬาราชมนตรี", "Thai dates and bank holidays 2026–27, fixed dates otherwise. Umm al-Qura estimates, check local announcements.") + "</small>"}<button class="gold">${t("บันทึก", "Save")}</button></form>`,
       null,
       symbols[p],
     ) +
     (p === 7
-      ? card(
+      ? `<aside class="account-settings">${card(t("บัญชีของฉัน", "My account"), profileButton() + sharingButton() + (cloud ? btn("logout", t("ออกจากระบบ", "Log out"), "log-out") : ""))}` +
+        card(
           t("ข้อมูลสำรอง", "Backup"),
           btn("export", "Export JSON", "", "outline") +
-            ' <label>Import JSON<input id="import" type="file" accept=".json"></label>' +
-            (cloud ? btn("logout", t("ออกจากระบบ", "Log out"), "log-out") : ""),
-        )
+            ' <label>Import JSON<input id="import" type="file" accept=".json"></label>',
+        ) +
+        "</aside>"
       : "")
   );
 }
@@ -637,7 +645,7 @@ function avatar(value, name) {
     : `<span class="avatar">${esc(Array.from(name || "U")[0])}</span>`;
 }
 function profileButton() {
-  return `<button class="profile" data-do="profile">${avatar(prefs.avatar, prefs.displayName)}<b>${esc(prefs.displayName || t("โปรไฟล์ของฉัน", "My profile"))}</b><small>${t("แก้ไขโปรไฟล์", "Edit profile")}</small></button>`;
+  return `<button class="profile" data-do="profile" aria-label="${t("แก้ไขโปรไฟล์", "Edit profile")}">${avatar(prefs.avatar, prefs.displayName)}<b>${esc(prefs.displayName || t("โปรไฟล์ของฉัน", "My profile"))}</b><small>${t("แก้ไขโปรไฟล์", "Edit profile")}</small></button>`;
 }
 function editProfile() {
   const base = items,
@@ -740,6 +748,23 @@ function editProfile() {
     }
   };
 }
+function sharingButton() {
+  if (!cloud) return "";
+  const label =
+    t("แชร์กิจกรรม", "Share events") +
+    (shared.length ? " (" + shared.length + ")" : "");
+  return `<button class="share-action" data-do="sharing" title="${label}" aria-label="${label}">${icon("share-2")}<span>${label}</span></button>`;
+}
+function sidebar(p, badge) {
+  const groups = [
+    [t("วางแผน", "Plan"), [0, 1, 2, 8]],
+    [t("เรื่องราวของฉัน", "My life"), [3, 4, 5]],
+    [t("ระบบ", "Preferences"), [6, 7]],
+  ];
+  return `<nav><div class="brand"><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></div>
+  ${groups.map(([name, links]) => `<div class="nav-group"><small>${name}</small>${links.map((i) => `<a ${p === i ? 'class="active" aria-current="page"' : ""} href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}</div>`).join("")}
+  <button id="status" data-do="sync"></button></nav>`;
+}
 function render() {
   if (!ready) return;
   prefs = find("prefs") || {};
@@ -754,22 +779,42 @@ function render() {
   document.documentElement.lang = prefs.lang || "th";
   const alerts = upcoming();
   const badge = alerts.length ? "<sup>" + alerts.length + "</sup>" : "";
-  app.innerHTML = `<nav><div class="brand"><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></div>${[0, 1, 2, 3, 4, 5, 8, 6, 7].map((i) => `<a class="${p === i ? "active" : ""}" href="#${pages[i]}">${icon(symbols[i])}${titles()[i]}${i === 8 ? badge : ""}</a>`).join("")}<button id="status" data-do="sync"></button></nav><main><header>${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2><a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>${btn("new:" + (["event", "event", "countdown", "event", "journal", "memory", null, null, "countdown"][p] || "event"), p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"), "plus", "gold")}</header>
-${items
-  .filter((x) => x.conflict)
-  .map((x) =>
-    btn(
-      "resolve:" + x.id,
-      t("แก้ไขข้อมูลชนกัน", "Resolve conflict") + " · " + esc(x.title || x.id),
-      "",
-      "outline",
-    ),
-  )
-  .join("")}
+  const addAction = btn(
+    "new:" +
+      ([
+        "event",
+        "event",
+        "countdown",
+        "event",
+        "journal",
+        "memory",
+        null,
+        null,
+        "countdown",
+      ][p] || "event"),
+    p === 4 ? t("เขียนบันทึก", "Write") : t("เพิ่มรายการ", "Add entry"),
+    "plus",
+    "gold",
+  );
+  app.innerHTML = `${sidebar(p, badge)}<main><header>
+  ${btn("menu", "", "menu", "mobile")}<h2>${titles()[p]}</h2>
+  ${[0, 1].includes(p) ? sharingButton() : ""}
+  <a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>
+  ${[6, 7].includes(p) ? "" : addAction}
+  ${p === 7 ? "" : profileButton()}
+  </header>${items
+    .filter((x) => x.conflict)
+    .map((x) =>
+      btn(
+        "resolve:" + x.id,
+        t("แก้ไขข้อมูลชนกัน", "Resolve conflict") + " · " + esc(x.title || x.id),
+        "",
+        "outline",
+      ),
+    )
+    .join("")}
 ${p === 0 ? `<article><canvas></canvas><div><img class="mobile-logo" src="./calendar-heart.svg" alt="Calendar with U"><small>CALENDAR WITH U &nbsp; / &nbsp; ${fmt(date, { year: "numeric" })}</small><h1>${fmt(date, { weekday: "long", day: "numeric", month: "long" })}</h1><footer id="weather" aria-live="polite"></footer></div></article>` : ""}
-${[0, 7].includes(p) ? profileButton() : ""}
-${cloud && [0, 1, 7].includes(p) ? btn("sharing", t("แชร์กิจกรรม", "Share events") + (shared.length ? " (" + shared.length + ")" : ""), "calendar-days", "outline") : ""}
-${content(p)}</main>${bottomBar(p)}`;
+${p === 7 ? `<div class="settings-layout">${content(p)}</div>` : content(p)}</main>${bottomBar(p)}`;
   tickPrayer();
   if ($("#calculation"))
     $("#calculation").onchange = (e) => {

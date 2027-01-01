@@ -117,6 +117,26 @@ try {
   await reopened.close();
   await a.waitForSelector('[data-do="new:internship"]');
   const member = await device(false, new Map());
+  for (const width of [1366, 390, 320, 900]) {
+    await member.setViewportSize({ width, height: 850 });
+    for (const route of ["settings", "home"]) {
+      await member.evaluate((route) => (location.hash = route), route);
+      await member.waitForSelector(
+        route === "settings" ? ".settings-layout" : ".overview",
+      );
+      await member.evaluate(() => document.fonts.ready);
+      if (process.env.CALENDAR_SCREENSHOTS && [1366, 390].includes(width)) {
+        await member.waitForTimeout(350);
+        await member.screenshot({ path: `node_modules/${route}-${width}.png` });
+      }
+      assert.ok(
+        await member.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        route + width,
+      );
+    }
+  }
   assert.equal(await member.locator('[data-do="new:internship"]').count(), 0);
   await member.click('[data-do="goal-heading"]');
   await member.fill("[name=heading]", "Reading plan");

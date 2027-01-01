@@ -113,9 +113,6 @@ nav a.active {
   background: #3385ff24;
   color: var(--gold);
 }
-nav a:nth-last-child(3) {
-  margin-top: auto;
-}
 #status {
   border-top: 1px solid var(--line);
   border-radius: 0;
@@ -1227,3 +1224,90 @@ details select {
   font-weight:600;
 }
 #portrait .avatar {width:112px;height:112px;margin:auto;font-size:40px}
+.nav-group {
+  display:grid;
+  gap:3px;
+  margin-bottom:12px;
+}
+.nav-group small {
+  padding:0 14px 5px;
+  font-weight:600;
+  font-size:12px;
+}
+.nav-group a {padding:9px 14px}
+.nav-group a.active {background:#3385ff20}
+nav #status {margin-top:auto}
+nav .brand {margin-bottom:10px}
+nav .brand img {width:66px}
+header .profile {
+  width:auto;
+  max-width:175px;
+  padding:4px 8px;
+  margin:0;
+  background:transparent;
+  border:0;
+  font-size:14px;
+  gap:8px;
+}
+header .profile small {display:none}
+header .profile .avatar {width:36px;height:36px;font-size:16px}
+.share-action {font-size:14px;border:1px solid var(--line)}
+.overview,.settings-layout {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(310px,32%);
+  align-items:start;
+  gap:20px;
+}
+.overview :is(.planner,.agenda,.plans,.day-list),.account-settings {
+  display:grid;
+  align-content:start;
+  min-width:0;
+  gap:18px;
+}
+.overview section,.overview .daily-note,.settings-layout section {margin:0}
+.overview h3,.settings-layout h3 {
+  border-bottom:1px solid var(--line);
+  padding-bottom:10px;
+}
+.overview .agenda section {padding:16px 18px}
+.overview h3 svg,.settings-layout h3 svg {color:#6699ea}
+.overview .agenda .empty {padding:12px}
+.overview .agenda h3 {font-size:16px}
+.overview .daily-note {order:initial}
+.settings-layout {grid-template-columns:minmax(0,1fr) minmax(330px,38%)}
+.account-settings .profile {padding:8px 0;border:none}
+.account-settings .profile b {text-align:left}
+.account-settings #import {max-width:100%}
+@media(min-width:851px) {
+  main>article {min-height:168px;margin-bottom:20px}
+  main>header {margin-bottom:18px}
+  .overview .cell {min-height:clamp(60px,5vw,88px)}
+}
+@media(max-width:850px){
+  .overview,.settings-layout {display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .overview .planner,.overview .agenda {display:contents}
+  .overview .calendar {order:0}
+  .overview .day-list {order:1}
+  .overview .plans {order:2}
+  .overview .prayers {order:3}
+  .overview .daily-note {order:-1}
+  .overview .daily-note .paper > span {min-height:84px;padding:10px 16px;gap:2px}
+  .overview .paper b {font-size:16px}
+  .overview .paper small {font-size:11px}
+  .account-settings {order:-1}
+  header .profile b {display:none}
+  header .profile {padding:2px}
+  header .share-action span {display:none}
+  header .share-action {border:0;padding:7px}
+  .overview :is(.plans,.day-list) {gap:14px}
+  main>article {margin-bottom:14px;min-height:158px}
+}
+@media(max-width:560px){
+  header .profile .avatar {width:31px;height:31px}
+  header h2 {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  header .gold {white-space:nowrap;gap:4px}
+  .overview .agenda section {padding:14px}
+}
+@media(max-width:375px){
+  header .gold {font-size:0;gap:0}
+}
