@@ -125,6 +125,9 @@ try {
         route === "settings" ? ".settings-layout" : ".overview",
       );
       await member.evaluate(() => document.fonts.ready);
+      const header = await member.locator("header").boundingBox();
+      const avatar = await member.locator("header .avatar").boundingBox();
+      assert.ok(Math.abs(header.x + header.width - avatar.x - avatar.width) < 2);
       if (process.env.CALENDAR_SCREENSHOTS && [1366, 390].includes(width)) {
         await member.waitForTimeout(350);
         await member.screenshot({ path: `node_modules/${route}-${width}.png` });

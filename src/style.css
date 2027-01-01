@@ -1250,7 +1250,8 @@ header .profile {
   gap:8px;
 }
 header .profile small {display:none}
-header .profile .avatar {width:36px;height:36px;font-size:16px}
+header .profile .avatar {order:1;width:36px;height:36px;font-size:16px}
+header .profile:last-child {padding-right:0;flex-shrink:0}
 .share-action {font-size:14px;border:1px solid var(--line)}
 .overview,.settings-layout {
   display:grid;
@@ -1275,8 +1276,6 @@ header .profile .avatar {width:36px;height:36px;font-size:16px}
 .overview .agenda h3 {font-size:16px}
 .overview .daily-note {order:initial}
 .settings-layout {grid-template-columns:minmax(0,1fr) minmax(330px,38%)}
-.account-settings .profile {padding:8px 0;border:none}
-.account-settings .profile b {text-align:left}
 .account-settings #import {max-width:100%}
 @media(min-width:851px) {
   main>article {min-height:168px;margin-bottom:20px}

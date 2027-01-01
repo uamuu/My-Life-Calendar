@@ -606,7 +606,7 @@ function content(p) {
       symbols[p],
     ) +
     (p === 7
-      ? `<aside class="account-settings">${card(t("บัญชีของฉัน", "My account"), profileButton() + sharingButton() + (cloud ? btn("logout", t("ออกจากระบบ", "Log out"), "log-out") : ""))}` +
+      ? `<aside class="account-settings">${card(t("บัญชีของฉัน", "My account"), btn("profile", t("แก้ไขโปรไฟล์", "Edit profile"), "settings") + sharingButton() + (cloud ? btn("logout", t("ออกจากระบบ", "Log out"), "log-out") : ""))}` +
         card(
           t("ข้อมูลสำรอง", "Backup"),
           btn("export", "Export JSON", "", "outline") +
@@ -801,7 +801,7 @@ function render() {
   ${[0, 1].includes(p) ? sharingButton() : ""}
   <a class="alerts" href="#notifications" aria-label="${titles()[8]} (${alerts.length})">${icon("bell")}${badge}</a>
   ${[6, 7].includes(p) ? "" : addAction}
-  ${p === 7 ? "" : profileButton()}
+  ${profileButton()}
   </header>${items
     .filter((x) => x.conflict)
     .map((x) =>
