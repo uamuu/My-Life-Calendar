@@ -54,6 +54,7 @@ import {
 import {
   cloud,
   rememberDevice,
+  choosePersistence,
   preview,
   openStore,
   write,
@@ -1405,7 +1406,22 @@ async function init() {
     app.textContent = "กรุณาตั้งค่า Supabase · Configuration required";
     return;
   }
-  const session = (await cloud.auth.getSession()).data.session;
+  const {
+    data: { session },
+    error: sessionError,
+  } = await cloud.auth.getSession();
+  function retrySession() {
+    app.innerHTML =
+      '<section class="login"><p>ยังเปิดปฏิทินไม่ได้ โปรดตรวจการเชื่อมต่อแล้วลองอีกครั้ง</p><button id="retry-session" class="gold">ลองอีกครั้ง · Retry</button><button id="change-account">เปลี่ยนบัญชี · Switch account</button></section>';
+    $("#retry-session").onclick = () => location.reload();
+    $("#change-account").onclick = async () => {
+      await cloud.auth.signOut({ scope: "local" });
+      location.reload();
+    };
+    window.addEventListener("online", () => location.reload(), { once: true });
+  }
+  if (sessionError && (!sessionError.status || sessionError.status >= 500))
+    return retrySession();
   const verified = "verified-" + import.meta.env.VITE_SUPABASE_URL;
   if (
     !navigator.onLine &&
@@ -1427,8 +1443,7 @@ async function init() {
       verified + "-owner",
       originalOwner ? data.user.id : "",
     );
-    if (!originalOwner && (await cloud.rpc("shared_events")).error)
-      throw Error();
+    choosePersistence();
     sessionStorage.setItem(verified, data.user.id);
     await start(data.user.id);
   }
@@ -1436,7 +1451,9 @@ async function init() {
     try {
       await authorize();
       return;
-    } catch {}
+    } catch {
+      if ((await cloud.auth.getSession()).data.session) return retrySession();
+    }
   }
   app.innerHTML = `<section class="login"><h2><img class="wordmark" src="./calendar-heart.svg" alt="Calendar with U"></h2><form><input type="email" autocomplete="username" name="email" required placeholder="Email"><input type="password" autocomplete="current-password" name="password" required placeholder="Password"><label><input type="checkbox" id="remember" checked> จำฉันบนเครื่องส่วนตัว · Stay signed in</label><button class="gold">เข้าสู่ระบบ · Sign in</button><small></small></form></section>`;
   icons();
@@ -1486,9 +1503,12 @@ async function init() {
           "ตรวจอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ · Check your email to confirm";
         return;
       }
-      await authorize();
+      try {
+        await authorize();
+      } catch {
+        return retrySession();
+      }
     } catch {
-      await cloud.auth.signOut({ scope: "local" });
       f.querySelector("small").textContent = signup
         ? "สมัครไม่ได้ ตรวจอีเมลและรหัสผ่าน · Sign up failed"
         : "เข้าสู่ระบบไม่ได้ · Access denied";

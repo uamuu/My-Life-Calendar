@@ -19,9 +19,12 @@ const server = await preview({
 let browser;
 const data = new Map();
 let recipients = [];
-async function device(owner = true, records = data) {
+async function device(owner = true, records = data, options = {}) {
   const data = records;
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const page = await browser.newPage({
+    serviceWorkers: "block",
+    storageState: options.state,
+  });
   page.on("pageerror", console.error);
   page.setDefaultTimeout(7000);
   await page.route(host + "/**", async (route) => {
@@ -40,7 +43,8 @@ async function device(owner = true, records = data) {
       });
     if (u.pathname.endsWith("/signup"))
       return send({ id: "fake-new", email: "sample@example.invalid" });
-    if (u.pathname.endsWith("/shared_events")) return send([]);
+    if (u.pathname.endsWith("/shared_events"))
+      return options.failSharing ? send({}, 503) : send([]);
     if (u.pathname.endsWith("/event_shares")) {
       if (method === "POST") recipients.push(r.postDataJSON());
       if (method === "DELETE") recipients = [];
@@ -54,7 +58,13 @@ async function device(owner = true, records = data) {
         user,
       });
     if (u.pathname.endsWith("/user")) return send(user);
-    if (u.pathname.endsWith("/is_calendar_owner")) return send(owner);
+    if (u.pathname.endsWith("/is_calendar_owner")) {
+      if (options.failRole) {
+        options.failRole = false;
+        return send({}, 403);
+      }
+      return send(owner);
+    }
     if (u.pathname.endsWith("/entries")) {
       if (method === "GET") return send([...data.values()]);
       const values = r.postDataJSON();
@@ -72,7 +82,14 @@ async function device(owner = true, records = data) {
     }
     return send({}, 404);
   });
-  await page.goto("http://127.0.0.1:4175/");
+  if (options.callback) page.once("dialog", (d) => d.accept());
+  await page.goto(
+    "http://127.0.0.1:4175/" +
+      (options.callback
+        ? "#access_token=test&refresh_token=test&expires_in=3600&token_type=bearer&type=signup"
+        : ""),
+  );
+  if (options.callback || options.state) return page;
   await page.fill("[name=email]", "sample@example.invalid");
   await page.fill("[name=password]", "test-only");
   await page.click(".login .outline");
@@ -86,6 +103,18 @@ async function device(owner = true, records = data) {
 try {
   browser = await chromium.launch({ channel: "chrome" });
   const a = await device();
+  const confirmed = await device(false, new Map(), { callback: true });
+  await confirmed.waitForSelector(".cell");
+  const state = await confirmed.context().storageState();
+  await confirmed.close();
+  const reopened = await device(false, new Map(), {
+    state,
+    failSharing: true,
+    failRole: true,
+  });
+  await reopened.click("#retry-session");
+  await reopened.waitForSelector(".cell");
+  await reopened.close();
   await a.waitForSelector('[data-do="new:internship"]');
   const member = await device(false, new Map());
   assert.equal(await member.locator('[data-do="new:internship"]').count(), 0);

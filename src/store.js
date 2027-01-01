@@ -6,17 +6,31 @@ if (key && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))
   throw Error("Use a publishable key");
 const rememberKey = "calendar-remember-" + url;
 export function rememberDevice(remember) {
-  if (remember) localStorage.setItem(rememberKey, "yes");
-  else localStorage.removeItem(rememberKey);
+  localStorage.setItem(rememberKey, remember ? "yes" : "no");
+}
+export function choosePersistence() {
+  if (localStorage.getItem(rememberKey) !== null) return;
+  const key = cloud.auth.storageKey;
+  const saved = sessionStorage.getItem(key);
+  if (!saved) return;
+  const remember = confirm(
+    "จำบัญชีนี้บนเครื่องส่วนตัวเพื่อเข้าใช้ครั้งถัดไปไหม? กดยกเลิกหากใช้เครื่องร่วมกับผู้อื่น\nStay signed in on this private device?",
+  );
+  rememberDevice(remember);
+  if (remember) authStorage.setItem(key, saved);
 }
 function authStore() {
-  return localStorage.getItem(rememberKey) ? localStorage : sessionStorage;
+  return localStorage.getItem(rememberKey) === "yes"
+    ? localStorage
+    : sessionStorage;
 }
 const authStorage = {
   getItem: (key) => authStore().getItem(key),
   setItem(key, value) {
     authStore().setItem(key, value);
-    (authStore() === localStorage ? sessionStorage : localStorage).removeItem(key);
+    (authStore() === localStorage ? sessionStorage : localStorage).removeItem(
+      key,
+    );
   },
   removeItem(key) {
     sessionStorage.removeItem(key);
@@ -26,7 +40,12 @@ const authStorage = {
 export const cloud =
   url && key
     ? createClient(url, key, {
-        auth: { storage: authStorage, detectSessionInUrl: true },
+        auth: {
+          storage: authStorage,
+          detectSessionInUrl: true,
+          persistSession: true,
+          autoRefreshToken: true,
+        },
       })
     : null;
 export const preview =
